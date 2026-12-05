@@ -32,9 +32,9 @@ public class InactiveListServiceImpl implements InactiveListService {
     }
 
     @Override
-    public List<Map<String, Object>> getInactiveFarmers(Long clientId) {
-        logger.info("getInactiveFarmers: clientId={}", clientId);
-        List<Map<String, Object>> rows = inactiveListDao.findInactiveFarmers(clientId, SalesUtil.today());
+    public List<Map<String, Object>> getInactiveFarmers(Long groupId) {
+        logger.info("getInactiveFarmers: groupId={}", groupId);
+        List<Map<String, Object>> rows = inactiveListDao.findInactiveFarmers(groupId, SalesUtil.today());
         for (Map<String, Object> row : rows) {
             row.put("outstandingBalance", toAmount(row.get("outstandingBalance")));
         }
@@ -42,9 +42,9 @@ public class InactiveListServiceImpl implements InactiveListService {
     }
 
     @Override
-    public List<Map<String, Object>> getInactiveBuyers(Long clientId) {
-        logger.info("getInactiveBuyers: clientId={}", clientId);
-        List<Map<String, Object>> rows = inactiveListDao.findInactiveBuyers(clientId, SalesUtil.today());
+    public List<Map<String, Object>> getInactiveBuyers(Long groupId) {
+        logger.info("getInactiveBuyers: groupId={}", groupId);
+        List<Map<String, Object>> rows = inactiveListDao.findInactiveBuyers(groupId, SalesUtil.today());
         List<Map<String, Object>> filtered = new ArrayList<>();
         for (Map<String, Object> row : rows) {
             String buyerName = row.get("buyerName") == null ? "" : row.get("buyerName").toString().toLowerCase(Locale.ROOT);

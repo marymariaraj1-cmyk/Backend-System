@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.entity.FlowerMaster;
 import com.billing.service.FlowerMasterService;
@@ -25,15 +25,17 @@ public class FlowerMasterController {
 
     @GetMapping("/list")
     public ResponseEntity<ApiResponse<List<FlowerMaster>>> getAllFlowers() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        return ResponseEntity.ok(ApiResponse.success("OK", flowerMasterService.getFlowersByClientId(clientId)));
+        Long groupId = GroupContext.getGroupId();
+        return ResponseEntity.ok(ApiResponse.success("OK", flowerMasterService.getFlowersByGroupId(groupId)));
     }
 
     @PostMapping("/save")
     public ResponseEntity<ApiResponse<Void>> saveFlower(@RequestBody FlowerMaster flowerMaster) {
         logger.info("saveFlower: flowerName={}, flowerId={}", flowerMaster.getFlowerName(), flowerMaster.getFlowerId());
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.getGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
+        flowerMaster.setGroupId(groupId);
         flowerMaster.setClientId(clientId);
         flowerMaster.setClientUsername(clientUsername);
 
@@ -44,11 +46,11 @@ public class FlowerMasterController {
         boolean isUpdate = flowerMaster.getFlowerId() != null && !flowerMaster.getFlowerId().isEmpty();
 
         if (isUpdate) {
-            if (flowerMasterService.existsByClientIdAndFlowerNameExcludingId(clientId, flowerMaster.getFlowerName().trim(), flowerMaster.getFlowerId())) {
+            if (flowerMasterService.existsByGroupIdAndFlowerNameExcludingId(groupId, flowerMaster.getFlowerName().trim(), flowerMaster.getFlowerId())) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Flower name already exists"));
             }
         } else {
-            if (flowerMasterService.existsByClientIdAndFlowerName(clientId, flowerMaster.getFlowerName().trim())) {
+            if (flowerMasterService.existsByGroupIdAndFlowerName(groupId, flowerMaster.getFlowerName().trim())) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Flower name already exists"));
             }
         }
@@ -60,9 +62,9 @@ public class FlowerMasterController {
 
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteFlower(@PathVariable String id) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        logger.info("deleteFlower: id={}, clientId={}", id, clientId);
-        flowerMasterService.deleteFlower(id, clientId);
+        Long groupId = GroupContext.getGroupId();
+        logger.info("deleteFlower: id={}, groupId={}", id, groupId);
+        flowerMasterService.deleteFlower(id, groupId);
         return ResponseEntity.ok(ApiResponse.success("Flower deleted successfully", null));
     }
 }

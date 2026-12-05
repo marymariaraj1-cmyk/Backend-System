@@ -1,5 +1,6 @@
 package com.billing.controller;
 
+import com.billing.config.GroupContext;
 import com.billing.config.SessionConfig;
 import com.billing.dao.FarmerMasterDao;
 import com.billing.dto.ApiResponse;
@@ -30,8 +31,8 @@ public class FarmerLedgerController {
 
     @GetMapping("/farmer-ledger-list/data")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getFarmerList() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        List<Map<String, Object>> rows = farmerLedgerReportService.getFarmerList(clientId);
+        Long groupId = GroupContext.requireGroupId();
+        List<Map<String, Object>> rows = farmerLedgerReportService.getFarmerList(groupId);
         return ResponseEntity.ok(ApiResponse.success("OK", rows));
     }
 
@@ -41,8 +42,7 @@ public class FarmerLedgerController {
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false, defaultValue = "false") boolean report) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
         try {
             if (report) {
                 if (fromDate == null || fromDate.isBlank() || toDate == null || toDate.isBlank()) {
@@ -54,12 +54,12 @@ public class FarmerLedgerController {
                     return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
                 }
                 List<Map<String, Object>> rows = farmerLedgerReportService.getFarmerLedgerReportDetail(
-                        clientId, clientUsername, farmerId, from, to);
+                        groupId, farmerId, from, to);
                 return ResponseEntity.ok(ApiResponse.success("OK", rows));
             }
             if (fromDate == null || fromDate.isBlank() || toDate == null || toDate.isBlank()) {
                 List<Map<String, Object>> allRows = farmerLedgerReportService.getFarmerLedgerDetailAll(
-                        clientId, clientUsername, farmerId);
+                        groupId, farmerId);
                 return ResponseEntity.ok(ApiResponse.success("OK", allRows));
             }
             LocalDate from = LocalDate.parse(fromDate);
@@ -68,7 +68,7 @@ public class FarmerLedgerController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
             }
             List<Map<String, Object>> rows = farmerLedgerReportService.getFarmerLedgerDetail(
-                    clientId, clientUsername, farmerId, from, to);
+                    groupId, farmerId, from, to);
             return ResponseEntity.ok(ApiResponse.success("OK", rows));
         } catch (Exception e) {
             logger.error("getFarmerLedgerDetail: error", e);
@@ -78,15 +78,14 @@ public class FarmerLedgerController {
 
     @GetMapping("/farmer-ledger-report/farmers")
     public ResponseEntity<ApiResponse<List<String>>> getFarmerNames() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        List<String> names = farmerMasterDao.findNamesByClientId(clientId);
+        Long groupId = GroupContext.getGroupId();
+        List<String> names = farmerMasterDao.findNamesByGroupId(groupId);
         return ResponseEntity.ok(ApiResponse.success("OK", names));
     }
 
     @PostMapping("/farmer-ledger-report/data")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getReportData(@RequestBody Map<String, String> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
         try {
             String farmerName = request.get("farmerName");
             String fromDateStr = request.get("fromDate");
@@ -102,7 +101,7 @@ public class FarmerLedgerController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("To date is required"));
             }
 
-            String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, farmerName.trim());
+            String farmerId = farmerMasterDao.findIdByNameAndGroupId(groupId, farmerName.trim());
             if (farmerId == null) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Farmer not found"));
             }
@@ -114,7 +113,7 @@ public class FarmerLedgerController {
             }
 
             List<Map<String, Object>> report = farmerLedgerReportService.getFarmerLedgerReport(
-                    clientId, clientUsername, farmerId, fromDate, toDate);
+                    groupId, farmerId, fromDate, toDate);
             return ResponseEntity.ok(ApiResponse.success("OK", report));
         } catch (Exception e) {
             logger.error("getReportData: error", e);

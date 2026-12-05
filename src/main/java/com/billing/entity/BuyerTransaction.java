@@ -11,6 +11,7 @@ public class BuyerTransaction {
     private Long buyerTransactionId;
     private Long clientId;
     private String clientUsername;
+    private Long groupId;
     private String buyerId;
     private String buyerName;
     private LocalDate transactionDate;
@@ -43,6 +44,14 @@ public class BuyerTransaction {
 
     public void setClientUsername(String clientUsername) {
         this.clientUsername = clientUsername;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
     }
 
     public String getBuyerId() {

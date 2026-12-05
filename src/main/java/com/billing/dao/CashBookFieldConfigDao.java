@@ -8,43 +8,31 @@ import java.util.Map;
 
 public interface CashBookFieldConfigDao {
 
-    /** All of a client's fields, ordered by FIELD_TYPE then DISPLAY_ORDER. */
-    List<CashBookFieldConfig> findByClientId(Long clientId);
+    List<CashBookFieldConfig> findByGroupId(Long groupId);
 
-    /** A client's fields for one side (DEBIT or CREDIT), ordered by DISPLAY_ORDER. */
-    List<CashBookFieldConfig> findByClientIdAndType(Long clientId, String fieldType);
+    List<CashBookFieldConfig> findByGroupIdAndType(Long groupId, String fieldType);
 
-    /** Ownership-scoped single-field lookup. */
-    CashBookFieldConfig findByIdAndClientId(Long fieldConfigId, Long clientId);
+    CashBookFieldConfig findByIdAndGroupId(Long fieldConfigId, Long groupId);
 
-    /** Ownership-scoped single-field lookup on a supplied connection. */
-    CashBookFieldConfig findByIdAndClientId(Long fieldConfigId, Long clientId, Connection conn);
+    CashBookFieldConfig findByIdAndGroupId(Long fieldConfigId, Long groupId, Connection conn);
 
-    /** Distinct FIELD_TYPE values present for a client (used by the reorder guard). */
-    List<Long> findIdsByClientIdAndType(Long clientId, String fieldType);
+    List<Long> findIdsByGroupIdAndType(Long groupId, String fieldType);
 
-    /** Number of configured fields for a client + side. */
-    int countByClientIdAndType(Long clientId, String fieldType);
+    int countByGroupIdAndType(Long groupId, String fieldType);
 
-    /** Case-insensitive duplicate check for (client, side, label). */
-    int countByClientIdAndTypeAndLabel(Long clientId, String fieldType, String label);
+    int countByGroupIdAndTypeAndLabel(Long groupId, String fieldType, String label);
 
-    /** Highest DISPLAY_ORDER for a client + side, or null when the side is empty. */
-    Integer maxDisplayOrder(Long clientId, String fieldType);
+    Integer maxDisplayOrder(Long groupId, String fieldType);
 
-    /** BOOK_DATE + both manual values columns for every saved cash book row. */
-    List<Map<String, Object>> findManualValueRowsByClient(Long clientId);
+    List<Map<String, Object>> findManualValueRowsByGroup(Long groupId);
 
-    /** Same scan on a supplied connection. */
-    List<Map<String, Object>> findManualValueRowsByClient(Long clientId, Connection conn);
-
-    // ---------- Writes (connection supplied by service) ----------
+    List<Map<String, Object>> findManualValueRowsByGroup(Long groupId, Connection conn);
 
     Long insert(CashBookFieldConfig config, Connection conn);
 
     int update(CashBookFieldConfig config, Connection conn);
 
-    int deleteByIdAndClientId(Long fieldConfigId, Long clientId, Connection conn);
+    int deleteByIdAndGroupId(Long fieldConfigId, Long groupId, Connection conn);
 
-    void updateDisplayOrder(Long fieldConfigId, Long clientId, int displayOrder, Connection conn);
+    void updateDisplayOrder(Long fieldConfigId, Long groupId, int displayOrder, Connection conn);
 }

@@ -30,8 +30,8 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
     }
 
     private static final String INSERT_SQL =
-            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, SALES_IDS) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, SALES_IDS) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     + "ON DUPLICATE KEY UPDATE "
                     + "DEBIT_AMT = DEBIT_AMT + VALUES(DEBIT_AMT), "
                     + "CREDIT_AMT = CREDIT_AMT + VALUES(CREDIT_AMT), "
@@ -40,107 +40,108 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
                     + "ELSE CONCAT(SALES_IDS, ',', VALUES(SALES_IDS)) END";
 
     private static final String FIND_ROW_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, LEDGER_ACTIVE, SALES_IDS "
+            "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, LEDGER_ACTIVE, SALES_IDS "
                     + "FROM BLOOMBUDDY_FARMER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY CASE WHEN LEDGER_ACTIVE = 'Y' THEN 0 ELSE 1 END ASC LIMIT 1";
 
     private static final String FIND_LATEST_BEFORE_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, LEDGER_ACTIVE, SALES_IDS "
+            "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, LEDGER_ACTIVE, SALES_IDS "
                     + "FROM BLOOMBUDDY_FARMER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE < ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE < ? "
                     + "ORDER BY SALES_DATE DESC LIMIT 1";
 
     private static final String FIND_ALL_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, LEDGER_ACTIVE, SALES_IDS "
+            "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, LEDGER_ACTIVE, SALES_IDS "
                     + "FROM BLOOMBUDDY_FARMER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? "
                     + "ORDER BY SALES_DATE ASC, FARMER_LEDGER_ID ASC";
 
     private static final String FIND_ACTIVE_SQL =
             "SELECT LEDGER_ACTIVE "
                     + "FROM BLOOMBUDDY_FARMER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY CASE WHEN LEDGER_ACTIVE = 'Y' THEN 0 ELSE 1 END ASC LIMIT 1";
 
     private static final String DEACTIVATE_SQL =
             "UPDATE BLOOMBUDDY_FARMER_LEDGER y "
                     + "LEFT JOIN BLOOMBUDDY_FARMER_LEDGER n "
-                    + "  ON n.CLIENT_ID = y.CLIENT_ID AND n.FARMER_ID = y.FARMER_ID "
+                    + "  ON n.GROUP_ID = y.GROUP_ID AND n.FARMER_ID = y.FARMER_ID "
                     + "     AND n.SALES_DATE = y.SALES_DATE AND n.LEDGER_ACTIVE = 'N' "
                     + "SET y.LEDGER_ACTIVE = 'N' "
-                    + "WHERE y.CLIENT_ID = ? AND y.FARMER_ID = ? AND y.SALES_DATE <= ? AND y.LEDGER_ACTIVE = 'Y' "
+                    + "WHERE y.GROUP_ID = ? AND y.FARMER_ID = ? AND y.SALES_DATE <= ? AND y.LEDGER_ACTIVE = 'Y' "
                     + "  AND n.FARMER_ID IS NULL";
 
     private static final String MERGE_DEACTIVATED_SQL =
             "UPDATE BLOOMBUDDY_FARMER_LEDGER n "
                     + "JOIN BLOOMBUDDY_FARMER_LEDGER y "
-                    + "  ON n.CLIENT_ID = y.CLIENT_ID AND n.FARMER_ID = y.FARMER_ID AND n.SALES_DATE = y.SALES_DATE "
+                    + "  ON n.GROUP_ID = y.GROUP_ID AND n.FARMER_ID = y.FARMER_ID AND n.SALES_DATE = y.SALES_DATE "
                     + "SET n.DEBIT_AMT = COALESCE(n.DEBIT_AMT, 0) + COALESCE(y.DEBIT_AMT, 0), "
                     + "    n.CREDIT_AMT = COALESCE(n.CREDIT_AMT, 0) + COALESCE(y.CREDIT_AMT, 0), "
                     + "    n.SALES_IDS = CASE WHEN y.SALES_IDS IS NULL OR y.SALES_IDS = '' THEN n.SALES_IDS "
                     + "WHEN n.SALES_IDS IS NULL OR n.SALES_IDS = '' THEN y.SALES_IDS "
                     + "ELSE CONCAT(n.SALES_IDS, ',', y.SALES_IDS) END "
-                    + "WHERE n.CLIENT_ID = ? AND n.FARMER_ID = ? AND n.LEDGER_ACTIVE = 'N' "
-                    + "  AND y.CLIENT_ID = ? AND y.FARMER_ID = ? AND y.LEDGER_ACTIVE = 'Y' AND y.SALES_DATE <= ?";
+                    + "WHERE n.GROUP_ID = ? AND n.FARMER_ID = ? AND n.LEDGER_ACTIVE = 'N' "
+                    + "  AND y.GROUP_ID = ? AND y.FARMER_ID = ? AND y.LEDGER_ACTIVE = 'Y' AND y.SALES_DATE <= ?";
 
     private static final String DELETE_MERGED_SQL =
             "DELETE y FROM BLOOMBUDDY_FARMER_LEDGER y "
                     + "JOIN BLOOMBUDDY_FARMER_LEDGER n "
-                    + "  ON n.CLIENT_ID = y.CLIENT_ID AND n.FARMER_ID = y.FARMER_ID AND n.SALES_DATE = y.SALES_DATE "
-                    + "WHERE y.CLIENT_ID = ? AND y.FARMER_ID = ? AND y.LEDGER_ACTIVE = 'Y' "
-                    + "  AND n.CLIENT_ID = ? AND n.FARMER_ID = ? AND n.LEDGER_ACTIVE = 'N' AND y.SALES_DATE <= ?";
+                    + "  ON n.GROUP_ID = y.GROUP_ID AND n.FARMER_ID = y.FARMER_ID AND n.SALES_DATE = y.SALES_DATE "
+                    + "WHERE y.GROUP_ID = ? AND y.FARMER_ID = ? AND y.LEDGER_ACTIVE = 'Y' "
+                    + "  AND n.GROUP_ID = ? AND n.FARMER_ID = ? AND n.LEDGER_ACTIVE = 'N' AND y.SALES_DATE <= ?";
 
     private static final String FIND_LATEST_DATE_SQL =
             "SELECT MAX(SALES_DATE) AS LATEST_DATE "
                     + "FROM BLOOMBUDDY_FARMER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ?";
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ?";
 
     private static final String UPDATE_OPENING_BALANCE_SQL =
             "UPDATE BLOOMBUDDY_FARMER_LEDGER SET OPENING_BALANCE = ? "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'N' "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'N' "
                     + "AND OPENING_BALANCE IS NULL";
 
     private static final String DECREASE_CREDIT_SQL =
             "UPDATE BLOOMBUDDY_FARMER_LEDGER SET CREDIT_AMT = CREDIT_AMT - ? "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String ADJUST_CREDIT_SQL =
             "UPDATE BLOOMBUDDY_FARMER_LEDGER SET CREDIT_AMT = CREDIT_AMT + ? "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String ADJUST_DEBIT_SQL =
             "UPDATE BLOOMBUDDY_FARMER_LEDGER SET DEBIT_AMT = DEBIT_AMT + ? "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String FIND_SALES_IDS_SQL =
             "SELECT SALES_IDS "
                     + "FROM BLOOMBUDDY_FARMER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY CASE WHEN LEDGER_ACTIVE = ? THEN 0 ELSE 1 END ASC LIMIT 1";
 
     private static final String UPDATE_SALES_IDS_SQL =
             "UPDATE BLOOMBUDDY_FARMER_LEDGER SET SALES_IDS = ? "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String SET_CREDIT_SQL =
-            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT) "
-                    + "VALUES (?, ?, ?, ?, ?, 0, ?) "
+            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, 0, ?) "
                     + "ON DUPLICATE KEY UPDATE "
                     + "CREDIT_AMT = VALUES(CREDIT_AMT)";
 
     @Override
     public FarmerLedger insert(FarmerLedger ledger, Connection conn) {
-        logger.info("insert: farmerId={}, clientId={}, creditAmt={}, debitAmt={}", ledger.getFarmerId(), ledger.getClientId(), ledger.getCreditAmt(), ledger.getDebitAmt());
+        logger.info("insert: farmerId={}, clientId={}, groupId={}, creditAmt={}, debitAmt={}", ledger.getFarmerId(), ledger.getClientId(), ledger.getGroupId(), ledger.getCreditAmt(), ledger.getDebitAmt());
         try (PreparedStatement ps = conn.prepareStatement(INSERT_SQL)) {
             ps.setLong(1, ledger.getClientId());
             ps.setString(2, ledger.getClientUsername());
-            ps.setString(3, ledger.getFarmerId());
-            ps.setString(4, ledger.getFarmerName());
-            ps.setDate(5, java.sql.Date.valueOf(ledger.getSalesDate()));
-            ps.setBigDecimal(6, ledger.getDebitAmt());
-            ps.setBigDecimal(7, ledger.getCreditAmt());
-            ps.setString(8, ledger.getSalesIds());
+            ps.setLong(3, ledger.getGroupId());
+            ps.setString(4, ledger.getFarmerId());
+            ps.setString(5, ledger.getFarmerName());
+            ps.setDate(6, java.sql.Date.valueOf(ledger.getSalesDate()));
+            ps.setBigDecimal(7, ledger.getDebitAmt());
+            ps.setBigDecimal(8, ledger.getCreditAmt());
+            ps.setString(9, ledger.getSalesIds());
             ps.executeUpdate();
             logger.info("insert: farmer ledger inserted/updated for farmerId={}, date={}", ledger.getFarmerId(), ledger.getSalesDate());
         } catch (SQLException e) {
@@ -349,14 +350,16 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
     @Override
     public void setCreditAmt(Long clientId, String clientUsername, String farmerId, String farmerName,
                              LocalDate date, BigDecimal amount, Connection conn) {
-        logger.info("setCreditAmt: clientId={}, farmerId={}, date={}, amount={}", clientId, farmerId, date, amount);
+        Long groupId = com.billing.config.GroupContext.getGroupId();
+        logger.info("setCreditAmt: groupId={}, clientId={}, farmerId={}, date={}, amount={}", groupId, clientId, farmerId, date, amount);
         try (PreparedStatement ps = conn.prepareStatement(SET_CREDIT_SQL)) {
             ps.setLong(1, clientId);
             ps.setString(2, clientUsername);
-            ps.setString(3, farmerId);
-            ps.setString(4, farmerName);
-            ps.setDate(5, java.sql.Date.valueOf(date));
-            ps.setBigDecimal(6, amount);
+            ps.setLong(3, groupId);
+            ps.setString(4, farmerId);
+            ps.setString(5, farmerName);
+            ps.setDate(6, java.sql.Date.valueOf(date));
+            ps.setBigDecimal(7, amount);
             ps.executeUpdate();
             logger.info("setCreditAmt: farmer ledger credit set for farmerId={}, date={}", farmerId, date);
         } catch (SQLException e) {
@@ -366,22 +369,24 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
     }
 
     private static final String SET_DEBIT_SQL =
-            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, 0) "
+            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, 0) "
                     + "ON DUPLICATE KEY UPDATE "
                     + "DEBIT_AMT = VALUES(DEBIT_AMT)";
 
     @Override
     public void setDebitAmt(Long clientId, String clientUsername, String farmerId, String farmerName,
                             LocalDate date, BigDecimal amount, Connection conn) {
-        logger.info("setDebitAmt: clientId={}, farmerId={}, date={}, amount={}", clientId, farmerId, date, amount);
+        Long groupId = com.billing.config.GroupContext.getGroupId();
+        logger.info("setDebitAmt: groupId={}, clientId={}, farmerId={}, date={}, amount={}", groupId, clientId, farmerId, date, amount);
         try (PreparedStatement ps = conn.prepareStatement(SET_DEBIT_SQL)) {
             ps.setLong(1, clientId);
             ps.setString(2, clientUsername);
-            ps.setString(3, farmerId);
-            ps.setString(4, farmerName);
-            ps.setDate(5, java.sql.Date.valueOf(date));
-            ps.setBigDecimal(6, amount);
+            ps.setLong(3, groupId);
+            ps.setString(4, farmerId);
+            ps.setString(5, farmerName);
+            ps.setDate(6, java.sql.Date.valueOf(date));
+            ps.setBigDecimal(7, amount);
             ps.executeUpdate();
             logger.info("setDebitAmt: farmer ledger debit set for farmerId={}, date={}", farmerId, date);
         } catch (SQLException e) {
@@ -391,16 +396,16 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
     }
 
     private static final String SET_SETTLEMENT_CREDIT_SQL =
-            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, SALES_IDS) "
-                    + "VALUES (?, ?, ?, ?, ?, 0, ?, '0') "
+            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, SALES_IDS) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, 0, ?, '0') "
                     + "ON DUPLICATE KEY UPDATE "
                     + "CREDIT_AMT = VALUES(CREDIT_AMT), "
                     + "DEBIT_AMT = 0, "
                     + "SALES_IDS = '0'";
 
     private static final String SET_SETTLEMENT_DEBIT_SQL =
-            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, SALES_IDS) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, 0, '0') "
+            "INSERT INTO BLOOMBUDDY_FARMER_LEDGER (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, SALES_IDS) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, 0, '0') "
                     + "ON DUPLICATE KEY UPDATE "
                     + "DEBIT_AMT = VALUES(DEBIT_AMT), "
                     + "CREDIT_AMT = 0, "
@@ -409,14 +414,16 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
     @Override
     public void setSettlementCreditAmt(Long clientId, String clientUsername, String farmerId, String farmerName,
                                        LocalDate date, BigDecimal amount, Connection conn) {
-        logger.info("setSettlementCreditAmt: clientId={}, farmerId={}, date={}, amount={}", clientId, farmerId, date, amount);
+        Long groupId = com.billing.config.GroupContext.getGroupId();
+        logger.info("setSettlementCreditAmt: groupId={}, clientId={}, farmerId={}, date={}, amount={}", groupId, clientId, farmerId, date, amount);
         try (PreparedStatement ps = conn.prepareStatement(SET_SETTLEMENT_CREDIT_SQL)) {
             ps.setLong(1, clientId);
             ps.setString(2, clientUsername);
-            ps.setString(3, farmerId);
-            ps.setString(4, farmerName);
-            ps.setDate(5, java.sql.Date.valueOf(date));
-            ps.setBigDecimal(6, amount);
+            ps.setLong(3, groupId);
+            ps.setString(4, farmerId);
+            ps.setString(5, farmerName);
+            ps.setDate(6, java.sql.Date.valueOf(date));
+            ps.setBigDecimal(7, amount);
             ps.executeUpdate();
             logger.info("setSettlementCreditAmt: farmer account check credit set for farmerId={}, date={}", farmerId, date);
         } catch (SQLException e) {
@@ -428,14 +435,16 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
     @Override
     public void setSettlementDebitAmt(Long clientId, String clientUsername, String farmerId, String farmerName,
                                       LocalDate date, BigDecimal amount, Connection conn) {
-        logger.info("setSettlementDebitAmt: clientId={}, farmerId={}, date={}, amount={}", clientId, farmerId, date, amount);
+        Long groupId = com.billing.config.GroupContext.getGroupId();
+        logger.info("setSettlementDebitAmt: groupId={}, clientId={}, farmerId={}, date={}, amount={}", groupId, clientId, farmerId, date, amount);
         try (PreparedStatement ps = conn.prepareStatement(SET_SETTLEMENT_DEBIT_SQL)) {
             ps.setLong(1, clientId);
             ps.setString(2, clientUsername);
-            ps.setString(3, farmerId);
-            ps.setString(4, farmerName);
-            ps.setDate(5, java.sql.Date.valueOf(date));
-            ps.setBigDecimal(6, amount);
+            ps.setLong(3, groupId);
+            ps.setString(4, farmerId);
+            ps.setString(5, farmerName);
+            ps.setDate(6, java.sql.Date.valueOf(date));
+            ps.setBigDecimal(7, amount);
             ps.executeUpdate();
             logger.info("setSettlementDebitAmt: farmer account check debit set for farmerId={}, date={}", farmerId, date);
         } catch (SQLException e) {
@@ -489,7 +498,7 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
 
     private static final String DELETE_ROW_IF_ZERO_SQL =
             "DELETE FROM BLOOMBUDDY_FARMER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y' "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y' "
                     + "AND COALESCE(CREDIT_AMT, 0) = 0 AND COALESCE(DEBIT_AMT, 0) = 0 "
                     + "AND (SALES_IDS IS NULL OR TRIM(SALES_IDS) = '') "
                     + "AND (OPENING_BALANCE IS NULL OR COALESCE(OPENING_BALANCE, 0) = 0)";
@@ -513,6 +522,8 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
         FarmerLedger ledger = new FarmerLedger();
         ledger.setClientId(rs.getLong("CLIENT_ID"));
         ledger.setClientUsername(rs.getString("CLIENT_USERNAME"));
+        long gid = rs.getLong("GROUP_ID");
+        ledger.setGroupId(rs.wasNull() ? null : gid);
         ledger.setFarmerId(rs.getString("FARMER_ID"));
         ledger.setFarmerName(rs.getString("FARMER_NAME"));
         ledger.setSalesDate(rs.getDate("SALES_DATE").toLocalDate());

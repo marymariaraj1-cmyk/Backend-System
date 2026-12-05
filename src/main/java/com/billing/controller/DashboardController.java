@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.DashboardData;
 import com.billing.service.DashboardService;
 import org.slf4j.Logger;
@@ -26,9 +26,9 @@ public class DashboardController {
     @GetMapping("/api/dashboard/data")
     @ResponseBody
     public ResponseEntity<?> getDashboardData() {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         try {
-            DashboardData data = dashboardService.getDashboardData(clientId);
+            DashboardData data = dashboardService.getDashboardData(groupId);
             return ResponseEntity.ok(data);
         } catch (Exception e) {
             logger.error("getDashboardData: error", e);

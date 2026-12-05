@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.OpeningBalanceConfigService;
 import org.slf4j.Logger;
@@ -33,15 +33,15 @@ public class OpeningBalanceConfigController {
 
     @GetMapping("/farmers")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getFarmers() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        List<Map<String, Object>> farmers = openingBalanceConfigService.getFarmersWithOpeningBalance(clientId);
+        Long groupId = GroupContext.requireGroupId();
+        List<Map<String, Object>> farmers = openingBalanceConfigService.getFarmersWithOpeningBalance(groupId);
         return ResponseEntity.ok(ApiResponse.success("OK", farmers));
     }
 
     @GetMapping("/buyers")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getBuyers() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        List<Map<String, Object>> buyers = openingBalanceConfigService.getBuyersWithOpeningBalance(clientId);
+        Long groupId = GroupContext.requireGroupId();
+        List<Map<String, Object>> buyers = openingBalanceConfigService.getBuyersWithOpeningBalance(groupId);
         List<Map<String, Object>> filtered = new ArrayList<>();
         for (Map<String, Object> buyer : buyers) {
             String buyerName = buyer.get("buyerName") == null ? "" : buyer.get("buyerName").toString().toLowerCase(Locale.ROOT);
@@ -55,8 +55,9 @@ public class OpeningBalanceConfigController {
 
     @PostMapping("/farmer/save")
     public ResponseEntity<ApiResponse<Void>> saveFarmerOpeningBalance(@RequestBody Map<String, String> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
         String farmerId = request.get("farmerId");
         if (farmerId == null || farmerId.trim().isEmpty()) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Farmer id is required"));
@@ -64,7 +65,7 @@ public class OpeningBalanceConfigController {
         try {
             BigDecimal openingBalance = parseAmount(request.get("openingBalance"));
             LocalDate openingBalanceDate = parseDate(request.get("openingBalanceDate"));
-            openingBalanceConfigService.saveFarmerOpeningBalance(clientId, clientUsername, farmerId.trim(), openingBalance, openingBalanceDate);
+            openingBalanceConfigService.saveFarmerOpeningBalance(groupId, clientId, clientUsername, farmerId.trim(), openingBalance, openingBalanceDate);
             return ResponseEntity.ok(ApiResponse.success("Opening balance saved successfully", null));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
@@ -73,8 +74,9 @@ public class OpeningBalanceConfigController {
 
     @PostMapping("/buyer/save")
     public ResponseEntity<ApiResponse<Void>> saveBuyerOpeningBalance(@RequestBody Map<String, String> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
         String buyerId = request.get("buyerId");
         if (buyerId == null || buyerId.trim().isEmpty()) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Buyer id is required"));
@@ -82,7 +84,7 @@ public class OpeningBalanceConfigController {
         try {
             BigDecimal openingBalance = parseAmount(request.get("openingBalance"));
             LocalDate openingBalanceDate = parseDate(request.get("openingBalanceDate"));
-            openingBalanceConfigService.saveBuyerOpeningBalance(clientId, clientUsername, buyerId.trim(), openingBalance, openingBalanceDate);
+            openingBalanceConfigService.saveBuyerOpeningBalance(groupId, clientId, clientUsername, buyerId.trim(), openingBalance, openingBalanceDate);
             return ResponseEntity.ok(ApiResponse.success("Opening balance saved successfully", null));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));

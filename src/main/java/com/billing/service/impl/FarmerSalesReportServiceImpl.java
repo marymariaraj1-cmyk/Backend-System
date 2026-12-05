@@ -44,23 +44,23 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
     }
 
     @Override
-    public Map<String, Object> getFarmerSalesByDate(Long clientId, String clientUsername, String farmerId, LocalDate date, String ledgerActive, BigDecimal creditAmt) {
-        logger.info("getFarmerSalesByDate: clientId={}, farmerId={}, date={}, ledgerActive={}, creditAmt={}", clientId, farmerId, date, ledgerActive, creditAmt);
-        String salesIdsStr = farmerLedgerDao.findSalesIds(clientId, farmerId, date, ledgerActive);
+    public Map<String, Object> getFarmerSalesByDate(Long groupId, String farmerId, LocalDate date, String ledgerActive, BigDecimal creditAmt) {
+        logger.info("getFarmerSalesByDate: groupId={}, farmerId={}, date={}, ledgerActive={}, creditAmt={}", groupId, farmerId, date, ledgerActive, creditAmt);
+        String salesIdsStr = farmerLedgerDao.findSalesIds(groupId, farmerId, date, ledgerActive);
         boolean hasAdjustment = containsAdjustmentMarker(salesIdsStr);
         List<Map<String, Object>> rows;
         if (salesIdsStr == null || salesIdsStr.trim().isEmpty()) {
             rows = Collections.emptyList();
         } else {
             List<Long> ids = parseSalesIds(salesIdsStr);
-            rows = ids.isEmpty() ? Collections.emptyList() : farmerSalesReportDao.findSalesByIds(clientId, ids);
+            rows = ids.isEmpty() ? Collections.emptyList() : farmerSalesReportDao.findSalesByIds(groupId, ids);
         }
 
         // Aggregated figures are stored in BLOOMBUDDY_SALES_TOTALSUMMARY (written at save time and
         // maintained by FarmerTransactionServiceImpl via adjustDebit). Prefer the stored row so this
         // popup agrees with the ledger and the farmer sales report; recomputing here from the raw
         // rows drifted by a rounding rupee and produced a phantom debit.
-        Map<String, Object> stored = salesTotalSummaryDao.findRow(clientId, farmerId, date);
+        Map<String, Object> stored = salesTotalSummaryDao.findRow(groupId, farmerId, date);
 
         BigDecimal total;
         BigDecimal commission;
@@ -85,7 +85,7 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
             }
             total = RoundOffUtil.round(total);
 
-            BigDecimal rate = commissionConfigService.getCommissionPercent(clientId).movePointLeft(2);
+            BigDecimal rate = commissionConfigService.getCommissionPercent(groupId).movePointLeft(2);
             commission = RoundOffUtil.round(total.multiply(rate));
             netAmount = RoundOffUtil.round(total.subtract(commission));
 
@@ -96,18 +96,18 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
 
         BigDecimal adjustmentAmt = BigDecimal.ZERO;
         if (hasAdjustment) {
-            BigDecimal latestCashPaid = farmerTransactionDao.findLatestCashPaid(clientId, farmerId, date);
+            BigDecimal latestCashPaid = farmerTransactionDao.findLatestCashPaid(groupId, farmerId, date);
             if (latestCashPaid != null) {
                 adjustmentAmt = RoundOffUtil.round(latestCashPaid);
             }
         }
 
         // Fetch debit breakdown from BLOOMBUDDY_FARMER_TRANSACTION for display purpose
-        List<BigDecimal> debAmts = farmerTransactionDao.findDebAmts(clientId, farmerId, date);
+        List<BigDecimal> debAmts = farmerTransactionDao.findDebAmts(groupId, farmerId, date);
         String debitBreakdown = "";
         if (debAmts != null && !debAmts.isEmpty()) {
             debitBreakdown = debAmts.stream()
-                    .map(d -> stripTrailingZeros(d))
+                    .map(this::stripTrailingZeros)
                     .collect(java.util.stream.Collectors.joining(" + "));
         }
 
@@ -141,8 +141,7 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
 
     private String stripTrailingZeros(BigDecimal value) {
         if (value == null) return "0";
-        String plain = value.stripTrailingZeros().toPlainString();
-        return plain;
+        return value.stripTrailingZeros().toPlainString();
     }
 
     private List<Long> parseSalesIds(String salesIdsStr) {
@@ -165,9 +164,9 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
     }
 
     @Override
-    public Map<String, Object> getFarmerSummaryByDate(Long clientId, String farmerId, LocalDate date) {
-        logger.info("getFarmerSummaryByDate: clientId={}, farmerId={}, date={}", clientId, farmerId, date);
-        Map<String, Object> summary = salesTotalSummaryDao.findRow(clientId, farmerId, date);
+    public Map<String, Object> getFarmerSummaryByDate(Long groupId, String farmerId, LocalDate date) {
+        logger.info("getFarmerSummaryByDate: groupId={}, farmerId={}, date={}", groupId, farmerId, date);
+        Map<String, Object> summary = salesTotalSummaryDao.findRow(groupId, farmerId, date);
         if (summary == null) {
             return null;
         }
@@ -184,11 +183,11 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerSalesReport(Long clientId, String clientUsername, LocalDate fromDate, LocalDate toDate) {
-        logger.info("getFarmerSalesReport: clientId={}, clientUsername={}, fromDate={}, toDate={}", clientId, clientUsername, fromDate, toDate);
+    public List<Map<String, Object>> getFarmerSalesReport(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("getFarmerSalesReport: groupId={}, fromDate={}, toDate={}", groupId, fromDate, toDate);
 
-        List<Map<String, Object>> summaryRows = salesTotalSummaryDao.findSummaryByDateRange(clientId, fromDate, toDate);
-        List<Map<String, Object>> rawRows = farmerSalesReportDao.findSalesByDateRange(clientId, clientUsername, fromDate, toDate);
+        List<Map<String, Object>> summaryRows = salesTotalSummaryDao.findSummaryByDateRange(groupId, fromDate, toDate);
+        List<Map<String, Object>> rawRows = farmerSalesReportDao.findSalesByDateRange(groupId, fromDate, toDate);
 
         Map<String, List<Map<String, Object>>> itemsByFarmer = new LinkedHashMap<>();
         for (Map<String, Object> row : rawRows) {
@@ -237,7 +236,7 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
             // Add debit breakdown for display (from BLOOMBUDDY_FARMER_TRANSACTION)
             try {
                 String fid = (String) farmerRow.get("farmerId");
-                List<BigDecimal> debAmts = farmerTransactionDao.findByFarmerAndDateRange(clientId, fid, fromDate, toDate).stream()
+                List<BigDecimal> debAmts = farmerTransactionDao.findByFarmerAndDateRange(groupId, fid, fromDate, toDate).stream()
                         .map(txn -> RoundOffUtil.round(txn.getDebAmt()))
                         .filter(d -> d.compareTo(BigDecimal.ZERO) > 0)
                         .collect(java.util.stream.Collectors.toList());
@@ -256,12 +255,12 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
     }
 
     @Override
-    public List<Map<String, Object>> getTodayFarmerSales(Long clientId, String clientUsername) {
-        logger.info("getTodayFarmerSales: clientId={}, clientUsername={}", clientId, clientUsername);
+    public List<Map<String, Object>> getTodayFarmerSales(Long groupId) {
+        logger.info("getTodayFarmerSales: groupId={}", groupId);
 
         LocalDate today = SalesUtil.today();
-        List<Map<String, Object>> summaryRows = salesTotalSummaryDao.findSummaryForDate(clientId, today);
-        List<Map<String, Object>> rawRows = farmerSalesReportDao.findTodaySales(clientId, clientUsername);
+        List<Map<String, Object>> summaryRows = salesTotalSummaryDao.findSummaryForDate(groupId, today);
+        List<Map<String, Object>> rawRows = farmerSalesReportDao.findTodaySales(groupId);
 
         Map<String, List<Map<String, Object>>> itemsByFarmer = new LinkedHashMap<>();
         for (Map<String, Object> row : rawRows) {
@@ -310,7 +309,7 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
             try {
                 String fid = (String) farmerRow.get("farmerId");
                 LocalDate todayDate = SalesUtil.today();
-                List<BigDecimal> debAmtsToday = farmerTransactionDao.findByFarmerAndDateRange(clientId, fid, todayDate, todayDate).stream()
+                List<BigDecimal> debAmtsToday = farmerTransactionDao.findByFarmerAndDateRange(groupId, fid, todayDate, todayDate).stream()
                         .map(txn -> RoundOffUtil.round(txn.getDebAmt()))
                         .filter(d -> d.compareTo(BigDecimal.ZERO) > 0)
                         .collect(java.util.stream.Collectors.toList());

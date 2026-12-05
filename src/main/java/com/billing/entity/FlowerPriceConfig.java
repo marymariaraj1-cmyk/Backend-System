@@ -18,6 +18,9 @@ public class FlowerPriceConfig {
     @Column(name = "CLIENT_ID", nullable = false)
     private Long clientId;
 
+    @Column(name = "GROUP_ID", nullable = false)
+    private Long groupId;
+
     @Column(name = "CLIENT_USERNAME", nullable = false, length = 100)
     private String clientUsername;
 
@@ -62,6 +65,14 @@ public class FlowerPriceConfig {
 
     public void setClientId(Long clientId) {
         this.clientId = clientId;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
     }
 
     public String getClientUsername() {

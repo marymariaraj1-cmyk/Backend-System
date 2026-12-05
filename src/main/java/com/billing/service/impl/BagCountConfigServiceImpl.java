@@ -22,46 +22,46 @@ public class BagCountConfigServiceImpl implements BagCountConfigService {
     }
 
     @Override
-    public List<Map<String, Object>> getFlowers(Long clientId) {
-        return bagCountConfigDao.findAllFlowers(clientId);
+    public List<Map<String, Object>> getFlowers(Long groupId) {
+        return bagCountConfigDao.findAllFlowers(groupId);
     }
 
     @Override
-    public List<Map<String, Object>> getFarmers(Long clientId) {
-        return bagCountConfigDao.findAllFarmers(clientId);
+    public List<Map<String, Object>> getFarmers(Long groupId) {
+        return bagCountConfigDao.findAllFarmers(groupId);
     }
 
     @Override
-    public List<Map<String, Object>> getConfigs(Long clientId) {
-        return bagCountConfigDao.findAll(clientId);
+    public List<Map<String, Object>> getConfigs(Long groupId) {
+        return bagCountConfigDao.findAll(groupId);
     }
 
     @Override
-    public Map<String, Object> getConfig(Long clientId, String farmerId, String flowerId, LocalDate salesDate) {
-        return bagCountConfigDao.findByFarmerFlowerAndDate(clientId, farmerId, flowerId, salesDate);
+    public Map<String, Object> getConfig(Long groupId, String farmerId, String flowerId, LocalDate salesDate) {
+        return bagCountConfigDao.findByFarmerFlowerAndDate(groupId, farmerId, flowerId, salesDate);
     }
 
     @Override
-    public List<Map<String, Object>> getConfigReport(Long clientId, String farmerId,
+    public List<Map<String, Object>> getConfigReport(Long groupId, String farmerId,
                                                      LocalDate fromDate, LocalDate toDate) {
-        return bagCountConfigDao.findForReport(clientId, farmerId, fromDate, toDate);
+        return bagCountConfigDao.findForReport(groupId, farmerId, fromDate, toDate);
     }
 
     @Override
-    public void saveConfig(Long clientId, String clientUsername, String farmerId, String farmerName,
+    public void saveConfig(Long groupId, Long clientId, String clientUsername, String farmerId, String farmerName,
                            String flowerId, String flowerName, LocalDate salesDate, Integer bagCount) {
-        bagCountConfigDao.upsert(clientId, clientUsername, farmerId, farmerName,
+        bagCountConfigDao.upsert(groupId, clientId, clientUsername, farmerId, farmerName,
                 flowerId, flowerName, salesDate, bagCount);
     }
 
     @Override
-    public void deleteConfig(Long clientId, String farmerId, String flowerId, LocalDate salesDate) {
-        bagCountConfigDao.delete(clientId, farmerId, flowerId, salesDate);
+    public void deleteConfig(Long groupId, String farmerId, String flowerId, LocalDate salesDate) {
+        bagCountConfigDao.delete(groupId, farmerId, flowerId, salesDate);
     }
 
     @Override
-    public int getSavedBagTotal(Long clientId, String farmerId, String flowerId, LocalDate salesDate) {
-        Integer total = bagCountConfigDao.sumBagCountForFarmerFlowerAndDate(clientId, farmerId, flowerId, salesDate);
+    public int getSavedBagTotal(Long groupId, String farmerId, String flowerId, LocalDate salesDate) {
+        Integer total = bagCountConfigDao.sumBagCountForFarmerFlowerAndDate(groupId, farmerId, flowerId, salesDate);
         return total == null ? 0 : total;
     }
 }

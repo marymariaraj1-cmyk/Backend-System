@@ -5,7 +5,7 @@ import java.util.Map;
 
 public interface CurrentDayProfitDao {
 
-    List<Map<String, Object>> findTodaySummary(Long clientId);
+    List<Map<String, Object>> findTodaySummary(Long groupId);
 
-    List<Map<String, Object>> findTodaySales(Long clientId, String farmerId);
+    List<Map<String, Object>> findTodaySales(Long groupId, String farmerId);
 }

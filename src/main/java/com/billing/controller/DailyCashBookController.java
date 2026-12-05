@@ -1,5 +1,6 @@
 package com.billing.controller;
 
+import com.billing.config.GroupContext;
 import com.billing.config.SessionConfig;
 import com.billing.dto.ApiResponse;
 import com.billing.dto.DailyCashBookSaveRequest;
@@ -27,11 +28,11 @@ public class DailyCashBookController {
 
     @GetMapping("/compute")
     public ResponseEntity<ApiResponse<Map<String, Object>>> compute(@RequestParam String bookDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         String shopName = SessionConfig.getCurrentShopName();
         try {
             LocalDate date = SalesUtil.parseDate(bookDate);
-            Map<String, Object> blocks = dailyCashBookService.computeBlocks(clientId, date);
+            Map<String, Object> blocks = dailyCashBookService.computeBlocks(groupId, date);
             blocks.put("shopName", shopName);
             return ResponseEntity.ok(ApiResponse.success("OK", blocks));
         } catch (Exception e) {
@@ -42,11 +43,11 @@ public class DailyCashBookController {
 
     @GetMapping("/load")
     public ResponseEntity<ApiResponse<Map<String, Object>>> load(@RequestParam String bookDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         String shopName = SessionConfig.getCurrentShopName();
         try {
             LocalDate date = SalesUtil.parseDate(bookDate);
-            Map<String, Object> book = dailyCashBookService.loadBook(clientId, date);
+            Map<String, Object> book = dailyCashBookService.loadBook(groupId, date);
             if (book == null) {
                 return ResponseEntity.ok(ApiResponse.success("NOT_FOUND", null));
             }
@@ -60,11 +61,11 @@ public class DailyCashBookController {
 
     @GetMapping("/details")
     public ResponseEntity<ApiResponse<Map<String, Object>>> details(@RequestParam String bookDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         String shopName = SessionConfig.getCurrentShopName();
         try {
             LocalDate date = SalesUtil.parseDate(bookDate);
-            Map<String, Object> details = dailyCashBookService.computeDetails(clientId, date);
+            Map<String, Object> details = dailyCashBookService.computeDetails(groupId, date);
             details.put("shopName", shopName);
             return ResponseEntity.ok(ApiResponse.success("OK", details));
         } catch (Exception e) {
@@ -75,10 +76,11 @@ public class DailyCashBookController {
 
     @PostMapping("/save")
     public ResponseEntity<ApiResponse<Map<String, Object>>> save(@RequestBody DailyCashBookSaveRequest request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
         try {
-            Map<String, Object> saved = dailyCashBookService.saveBook(clientId, clientUsername, request);
+            Map<String, Object> saved = dailyCashBookService.saveBook(groupId, clientId, clientUsername, request);
             saved.put("shopName", SessionConfig.getCurrentShopName());
             return ResponseEntity.ok(ApiResponse.success("Daily cash book saved successfully", saved));
         } catch (IllegalArgumentException e) {

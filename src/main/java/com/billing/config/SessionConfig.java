@@ -7,17 +7,34 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 public class SessionConfig {
 
-    private static final String SESSION_KEY = "SESSION_USER";
+    public static final String SESSION_KEY = "SESSION_USER";
 
-    public static void setSessionUser(Long clientId, String clientUsername, String shopName, String role) {
+    public static void setSessionUser(Long clientId, Long groupId, String clientUsername, String shopName, String role) {
         HttpSession session = getCurrentSession();
         if (session != null) {
-            session.setAttribute(SESSION_KEY, createSessionUser(clientId, clientUsername, shopName, role));
+            session.setAttribute(SESSION_KEY, createSessionUser(clientId, groupId, clientUsername, shopName, role));
         }
     }
 
-    public static SessionUser createSessionUser(Long clientId, String clientUsername, String shopName, String role) {
-        return new SessionUser(clientId, clientUsername, shopName, role);
+    public static SessionUser createSessionUser(Long clientId, Long groupId, String clientUsername, String shopName, String role) {
+        return new SessionUser(clientId, groupId, clientUsername, shopName, role);
+    }
+
+    /**
+     * Refreshes the group of the logged-in user after the mapping was re-read from
+     * CLIENT_MASTER (see GroupAccessInterceptor). Keeps the session principal current
+     * without forcing the user to log in again.
+     */
+    public static void refreshGroupId(Long groupId) {
+        HttpSession session = getCurrentSession();
+        if (session != null) {
+            Object obj = session.getAttribute(SESSION_KEY);
+            if (obj instanceof SessionUser) {
+                SessionUser user = (SessionUser) obj;
+                user.setGroupId(groupId);
+                session.setAttribute(SESSION_KEY, user);
+            }
+        }
     }
 
     public static SessionUser getSessionUser() {
@@ -34,6 +51,11 @@ public class SessionConfig {
     public static Long getCurrentClientId() {
         SessionUser user = getSessionUser();
         return user != null ? user.getClientId() : null;
+    }
+
+    public static Long getCurrentGroupId() {
+        SessionUser user = getSessionUser();
+        return user != null ? user.getGroupId() : null;
     }
 
     public static String getCurrentClientUsername() {
@@ -60,8 +82,8 @@ public class SessionConfig {
         return hasRole("ROLE_ADMIN");
     }
 
-    public static boolean isClient() {
-        return hasRole("ROLE_CLIENT");
+    public static boolean isUser() {
+        return hasRole("ROLE_USER");
     }
 
     private static HttpSession getCurrentSession() {

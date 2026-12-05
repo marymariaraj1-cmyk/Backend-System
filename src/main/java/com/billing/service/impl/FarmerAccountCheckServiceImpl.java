@@ -52,8 +52,9 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
 
     @Override
     public List<Map<String, Object>> getActiveLedgerRows(Long clientId, String farmerId) {
-        logger.info("getActiveLedgerRows: clientId={}, farmerId={}", clientId, farmerId);
-        List<Map<String, Object>> allRows = farmerLedgerReportDao.findAll(clientId, "", farmerId);
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        logger.info("getActiveLedgerRows: groupId={}, farmerId={}", groupId, farmerId);
+        List<Map<String, Object>> allRows = farmerLedgerReportDao.findAll(groupId, farmerId);
         List<Map<String, Object>> activeRows = new ArrayList<>();
         for (Map<String, Object> row : allRows) {
             String la = row.get("ledgerActive") == null ? "Y" : ((String) row.get("ledgerActive")).trim();
@@ -75,9 +76,10 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         Connection conn = null;
         try {
             conn = dataSource.getConnection();
-            List<FarmerLedger> allRows = farmerLedgerDao.findAll(clientId, farmerId, conn);
-            BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(clientId, farmerId, conn);
-            LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(clientId, farmerId, conn);
+            Long groupId = com.billing.config.GroupContext.requireGroupId();
+            List<FarmerLedger> allRows = farmerLedgerDao.findAll(groupId, farmerId, conn);
+            BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(groupId, farmerId, conn);
+            LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(groupId, farmerId, conn);
 
             BigDecimal activeRunning = ZERO;
             boolean haveActive = false;
@@ -122,9 +124,10 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         Connection conn = null;
         try {
             conn = dataSource.getConnection();
-            List<FarmerLedger> allRows = farmerLedgerDao.findAll(clientId, farmerId, conn);
-            BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(clientId, farmerId, conn);
-            LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(clientId, farmerId, conn);
+            Long groupId = com.billing.config.GroupContext.requireGroupId();
+            List<FarmerLedger> allRows = farmerLedgerDao.findAll(groupId, farmerId, conn);
+            BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(groupId, farmerId, conn);
+            LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(groupId, farmerId, conn);
 
             BigDecimal running = ZERO;
             BigDecimal activeRunning = ZERO;
@@ -198,11 +201,11 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
 
             if (finalAmount.signum() < 0) {
                 BigDecimal amount = finalAmount.abs();
-                farmerLedgerDao.setSettlementDebitAmt(clientId, clientUsername, farmerId, farmerName, today, amount, conn);
+                farmerLedgerDao.setSettlementDebitAmt(com.billing.config.GroupContext.getGroupId(), clientUsername, farmerId, farmerName, today, amount, conn);
                 insertAccountCheckTransaction(clientId, clientUsername, farmerId, farmerName, today, ZERO, amount, conn);
             } else if (finalAmount.signum() > 0) {
                 BigDecimal amount = finalAmount.abs();
-                farmerLedgerDao.setSettlementCreditAmt(clientId, clientUsername, farmerId, farmerName, today, amount, conn);
+                farmerLedgerDao.setSettlementCreditAmt(com.billing.config.GroupContext.getGroupId(), clientUsername, farmerId, farmerName, today, amount, conn);
                 insertAccountCheckTransaction(clientId, clientUsername, farmerId, farmerName, today, amount, ZERO, conn);
             }
 
@@ -229,7 +232,7 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
     }
 
     private void deactivateSameDayRealRow(Long clientId, String farmerId, LocalDate today, Connection conn) {
-        FarmerLedger todayRow = farmerLedgerDao.findRow(clientId, farmerId, today, conn);
+        FarmerLedger todayRow = farmerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
         if (todayRow == null || !isActive(todayRow.getLedgerActive())) {
             return;
         }
@@ -239,8 +242,8 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
             return;
         }
         logger.info("deactivateSameDayRealRow: deactivating same-day real ledger row for farmerId={}, date={}", farmerId, today);
-        farmerLedgerDao.deactivateLedgerRows(clientId, farmerId, today, conn);
-        farmerLedgerDao.mergeDeactivatedRows(clientId, farmerId, today, conn);
+        farmerLedgerDao.deactivateLedgerRows(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
+        farmerLedgerDao.mergeDeactivatedRows(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
     }
 
     private void insertAccountCheckTransaction(Long clientId, String clientUsername, String farmerId, String farmerName,
@@ -249,6 +252,7 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         FarmerTransaction txn = new FarmerTransaction();
         txn.setClientId(clientId);
         txn.setClientUsername(clientUsername);
+        txn.setGroupId(com.billing.config.GroupContext.requireGroupId());
         txn.setFarmerId(farmerId);
         txn.setFarmerName(farmerName);
         txn.setTransactionDate(transactionDate);

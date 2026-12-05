@@ -24,42 +24,42 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
 
     private static final String FIND_ALL_FLOWERS =
             "SELECT FLOWER_ID, FLOWER_NAME FROM BLOOMBUDDY_FLOWER_MASTER " +
-            "WHERE CLIENT_ID = ? ORDER BY FLOWER_NAME ASC";
+            "WHERE GROUP_ID = ? ORDER BY FLOWER_NAME ASC";
 
-    private static final String FIND_BY_CLIENT_DATE =
+    private static final String FIND_BY_GROUP_DATE =
             "SELECT FLOWER_PRICE_CONFIG_ID, FLOWER_ID, FLOWER_NAME, PRICE_DATE, PRICE " +
-            "FROM BLOOMBUDDY_FLOWER_PRICE_CONFIG WHERE CLIENT_ID = ? AND PRICE_DATE = ? " +
+            "FROM BLOOMBUDDY_FLOWER_PRICE_CONFIG WHERE GROUP_ID = ? AND PRICE_DATE = ? " +
             "ORDER BY FLOWER_NAME ASC";
 
-    private static final String FIND_ID_BY_CLIENT_FLOWER_DATE =
+    private static final String FIND_ID_BY_GROUP_FLOWER_DATE =
             "SELECT FLOWER_PRICE_CONFIG_ID FROM BLOOMBUDDY_FLOWER_PRICE_CONFIG " +
-            "WHERE CLIENT_ID = ? AND FLOWER_ID = ? AND PRICE_DATE = ? LIMIT 1";
+            "WHERE GROUP_ID = ? AND FLOWER_ID = ? AND PRICE_DATE = ? LIMIT 1";
 
     private static final String INSERT =
             "INSERT INTO BLOOMBUDDY_FLOWER_PRICE_CONFIG " +
-            "(CLIENT_ID, CLIENT_USERNAME, FLOWER_ID, FLOWER_NAME, PRICE_DATE, PRICE, CREATED_BY) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?)";
+            "(CLIENT_ID, GROUP_ID, CLIENT_USERNAME, FLOWER_ID, FLOWER_NAME, PRICE_DATE, PRICE, CREATED_BY, UPDATED_BY) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-    private static final String UPDATE_BY_CLIENT_FLOWER_DATE =
+    private static final String UPDATE_BY_GROUP_FLOWER_DATE =
             "UPDATE BLOOMBUDDY_FLOWER_PRICE_CONFIG " +
-            "SET FLOWER_NAME = ?, PRICE = ?, UPDATED_BY = ?, UPDATED_DATE = NOW() " +
-            "WHERE CLIENT_ID = ? AND FLOWER_ID = ? AND PRICE_DATE = ?";
+            "SET FLOWER_NAME = ?, PRICE = ?, UPDATED_BY = ?, UPDATED_DATE = NOW(), CLIENT_ID = ?, CLIENT_USERNAME = ? " +
+            "WHERE GROUP_ID = ? AND FLOWER_ID = ? AND PRICE_DATE = ?";
 
     private static final String UPDATE_PRICE_BY_ID =
             "UPDATE BLOOMBUDDY_FLOWER_PRICE_CONFIG " +
             "SET PRICE = ?, UPDATED_BY = ?, UPDATED_DATE = NOW() " +
-            "WHERE CLIENT_ID = ? AND FLOWER_PRICE_CONFIG_ID = ?";
+            "WHERE GROUP_ID = ? AND FLOWER_PRICE_CONFIG_ID = ?";
 
     private static final String DELETE_BY_ID =
-            "DELETE FROM BLOOMBUDDY_FLOWER_PRICE_CONFIG WHERE CLIENT_ID = ? AND FLOWER_PRICE_CONFIG_ID = ?";
+            "DELETE FROM BLOOMBUDDY_FLOWER_PRICE_CONFIG WHERE GROUP_ID = ? AND FLOWER_PRICE_CONFIG_ID = ?";
 
     private static final String FIND_TICKER_RAW =
             "SELECT FLOWER_ID, FLOWER_NAME, PRICE_DATE, PRICE FROM BLOOMBUDDY_FLOWER_PRICE_CONFIG " +
-            "WHERE CLIENT_ID = ? AND PRICE_DATE <= ? ORDER BY FLOWER_ID ASC, PRICE_DATE DESC";
+            "WHERE GROUP_ID = ? AND PRICE_DATE <= ? ORDER BY FLOWER_ID ASC, PRICE_DATE DESC";
 
     private static final String FIND_HISTORY =
             "SELECT FLOWER_PRICE_CONFIG_ID, FLOWER_ID, FLOWER_NAME, PRICE_DATE, PRICE " +
-            "FROM BLOOMBUDDY_FLOWER_PRICE_CONFIG WHERE CLIENT_ID = ? AND FLOWER_ID = ? " +
+            "FROM BLOOMBUDDY_FLOWER_PRICE_CONFIG WHERE GROUP_ID = ? AND FLOWER_ID = ? " +
             "AND PRICE_DATE BETWEEN ? AND ? ORDER BY PRICE_DATE ASC";
 
     private final DataSource dataSource;
@@ -69,12 +69,12 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
     }
 
     @Override
-    public List<Map<String, Object>> findAllFlowers(Long clientId) {
-        logger.info("findAllFlowers: clientId={}", clientId);
+    public List<Map<String, Object>> findAllFlowers(Long groupId) {
+        logger.info("findAllFlowers: groupId={}", groupId);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_ALL_FLOWERS)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -91,12 +91,12 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
     }
 
     @Override
-    public List<Map<String, Object>> findByClientAndDate(Long clientId, LocalDate priceDate) {
-        logger.info("findByClientAndDate: clientId={}, priceDate={}", clientId, priceDate);
+    public List<Map<String, Object>> findByGroupAndDate(Long groupId, LocalDate priceDate) {
+        logger.info("findByGroupAndDate: groupId={}, priceDate={}", groupId, priceDate);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(FIND_BY_CLIENT_DATE)) {
-            ps.setLong(1, clientId);
+             PreparedStatement ps = conn.prepareStatement(FIND_BY_GROUP_DATE)) {
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(priceDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -104,17 +104,17 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
                 }
             }
         } catch (SQLException e) {
-            logger.error("findByClientAndDate: SQL exception", e);
+            logger.error("findByGroupAndDate: SQL exception", e);
             throw new RuntimeException("Failed to fetch flower prices", e);
         }
         return results;
     }
 
     @Override
-    public Long findIdByClientFlowerDate(Long clientId, String flowerId, LocalDate priceDate) {
+    public Long findIdByGroupFlowerDate(Long groupId, String flowerId, LocalDate priceDate) {
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(FIND_ID_BY_CLIENT_FLOWER_DATE)) {
-            ps.setLong(1, clientId);
+             PreparedStatement ps = conn.prepareStatement(FIND_ID_BY_GROUP_FLOWER_DATE)) {
+            ps.setLong(1, groupId);
             ps.setString(2, flowerId);
             ps.setDate(3, java.sql.Date.valueOf(priceDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -123,24 +123,26 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
                 }
             }
         } catch (SQLException e) {
-            logger.error("findIdByClientFlowerDate: SQL exception", e);
+            logger.error("findIdByGroupFlowerDate: SQL exception", e);
             throw new RuntimeException("Failed to check flower price record", e);
         }
         return null;
     }
 
     @Override
-    public void insert(Long clientId, String clientUsername, String flowerId, String flowerName,
+    public void insert(Long groupId, Long clientId, String clientUsername, String flowerId, String flowerName,
                        LocalDate priceDate, BigDecimal price, String createdBy) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(INSERT)) {
             ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setString(3, flowerId);
-            ps.setString(4, flowerName);
-            ps.setDate(5, java.sql.Date.valueOf(priceDate));
-            ps.setBigDecimal(6, price);
-            ps.setString(7, createdBy);
+            ps.setLong(2, groupId);
+            ps.setString(3, clientUsername);
+            ps.setString(4, flowerId);
+            ps.setString(5, flowerName);
+            ps.setDate(6, java.sql.Date.valueOf(priceDate));
+            ps.setBigDecimal(7, price);
+            ps.setString(8, createdBy);
+            ps.setString(9, createdBy);
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("insert: SQL exception", e);
@@ -149,30 +151,32 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
     }
 
     @Override
-    public void updateByClientFlowerDate(Long clientId, String flowerName, LocalDate priceDate,
-                                         BigDecimal price, String updatedBy, String flowerId) {
+    public void updateByGroupFlowerDate(Long groupId, Long clientId, String clientUsername, String flowerName, LocalDate priceDate,
+                                        BigDecimal price, String updatedBy, String flowerId) {
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(UPDATE_BY_CLIENT_FLOWER_DATE)) {
+             PreparedStatement ps = conn.prepareStatement(UPDATE_BY_GROUP_FLOWER_DATE)) {
             ps.setString(1, flowerName);
             ps.setBigDecimal(2, price);
             ps.setString(3, updatedBy);
             ps.setLong(4, clientId);
-            ps.setString(5, flowerId);
-            ps.setDate(6, java.sql.Date.valueOf(priceDate));
+            ps.setString(5, clientUsername);
+            ps.setLong(6, groupId);
+            ps.setString(7, flowerId);
+            ps.setDate(8, java.sql.Date.valueOf(priceDate));
             ps.executeUpdate();
         } catch (SQLException e) {
-            logger.error("updateByClientFlowerDate: SQL exception", e);
+            logger.error("updateByGroupFlowerDate: SQL exception", e);
             throw new RuntimeException("Failed to update flower price", e);
         }
     }
 
     @Override
-    public void updatePrice(Long clientId, Long priceConfigId, BigDecimal price, String updatedBy) {
+    public void updatePrice(Long groupId, Long priceConfigId, BigDecimal price, String updatedBy) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(UPDATE_PRICE_BY_ID)) {
             ps.setBigDecimal(1, price);
             ps.setString(2, updatedBy);
-            ps.setLong(3, clientId);
+            ps.setLong(3, groupId);
             ps.setLong(4, priceConfigId);
             int rows = ps.executeUpdate();
             if (rows == 0) {
@@ -185,10 +189,10 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
     }
 
     @Override
-    public void delete(Long clientId, Long priceConfigId) {
+    public void delete(Long groupId, Long priceConfigId) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(DELETE_BY_ID)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setLong(2, priceConfigId);
             int rows = ps.executeUpdate();
             if (rows == 0) {
@@ -201,13 +205,13 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
     }
 
     @Override
-    public List<Map<String, Object>> findTickerData(Long clientId, LocalDate today) {
-        logger.info("findTickerData: clientId={}, today={}", clientId, today);
+    public List<Map<String, Object>> findTickerData(Long groupId, LocalDate today) {
+        logger.info("findTickerData: groupId={}, today={}", groupId, today);
         List<Map<String, Object>> results = new ArrayList<>();
         Map<String, List<Map<String, Object>>> grouped = new LinkedHashMap<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_TICKER_RAW)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(today));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -254,12 +258,12 @@ public class FlowerPriceConfigDaoImpl implements FlowerPriceConfigDao {
     }
 
     @Override
-    public List<Map<String, Object>> findPriceHistory(Long clientId, String flowerId, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findPriceHistory: clientId={}, flowerId={}, from={}, to={}", clientId, flowerId, fromDate, toDate);
+    public List<Map<String, Object>> findPriceHistory(Long groupId, String flowerId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findPriceHistory: groupId={}, flowerId={}, from={}, to={}", groupId, flowerId, fromDate, toDate);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_HISTORY)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, flowerId);
             ps.setDate(3, java.sql.Date.valueOf(fromDate));
             ps.setDate(4, java.sql.Date.valueOf(toDate));

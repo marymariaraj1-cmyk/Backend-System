@@ -88,17 +88,17 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
-    public Map<String, List<String>> getMasterNames(Long clientId) {
+    public Map<String, List<String>> getMasterNames(Long groupId, Long clientId) {
         Map<String, List<String>> data = new HashMap<>();
-        data.put("farmers", farmerMasterDao.findNamesByClientId(clientId));
-        data.put("flowers", flowerMasterDao.findNamesByClientId(clientId));
-        data.put("buyers", buyerMasterDao.findNamesByClientId(clientId));
+        data.put("farmers", farmerMasterDao.findNamesByGroupId(groupId));
+        data.put("flowers", flowerMasterDao.findNamesByGroupId(groupId));
+        data.put("buyers", buyerMasterDao.findNamesByGroupId(groupId));
         return data;
     }
 
     @Override
     public List<Sales> saveSales(String farmerName, String salesDate, List<SalesLineInput> lines,
-                                  Long clientId, String clientUsername,
+                                  Long groupId, Long clientId, String clientUsername,
                                   String totalSalesAmtStr, String commissionAmtStr, String netAmountStr,
                                   String finalTotalStr, String debitAmountStr) {
         logger.info("saveSales: entering for farmer={}, date={}, lineCount={}",
@@ -111,7 +111,7 @@ public class SalesServiceImpl implements SalesService {
             throw new IllegalArgumentException("At least one sales row is required");
         }
 
-        String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, farmerName.trim());
+        String farmerId = farmerMasterDao.findIdByNameAndGroupId(groupId, farmerName.trim());
         if (farmerId == null) {
             throw new IllegalArgumentException("Farmer name '" + farmerName + "' not found in Farmer Master. Please add it there first.");
         }
@@ -127,13 +127,13 @@ public class SalesServiceImpl implements SalesService {
         LocalDate date = SalesUtil.parseDate(salesDate);
 
         List<Sales> entities = new ArrayList<>();
-        List<String> validFlowers = flowerMasterDao.findNamesByClientId(clientId);
+        List<String> validFlowers = flowerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId());
         Set<String> flowerSet = validFlowers.stream()
                 .map(String::trim).map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
         for (SalesLineInput line : lines) {
             validateLine(line);
 
-            String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, line.getCustomerName().trim());
+            String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), line.getCustomerName().trim());
             if (buyerId == null) {
                 throw new IllegalArgumentException("Buyer '" + line.getCustomerName() + "' not found in Buyer Master. Please add it there first.");
             }
@@ -142,7 +142,7 @@ public class SalesServiceImpl implements SalesService {
                 throw new IllegalArgumentException("Flower '" + line.getFlowerType() + "' not found in Flower Master. Please add it there first.");
             }
 
-            String flowerId = flowerMasterDao.findIdByNameAndClientId(clientId, line.getFlowerType().trim());
+            String flowerId = flowerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), line.getFlowerType().trim());
             Integer bagCount = line.getBagCount();
 
             BigDecimal weight = BigDecimal.ZERO;
@@ -158,6 +158,7 @@ public class SalesServiceImpl implements SalesService {
             Sales sales = new Sales();
             sales.setClientId(clientId);
             sales.setClientUsername(clientUsername);
+            sales.setGroupId(groupId);
             sales.setFarmerId(farmerId);
             sales.setFarmerName(farmerName.trim());
             sales.setSalesDate(date);
@@ -180,7 +181,7 @@ public class SalesServiceImpl implements SalesService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, conn);
+            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, groupId, conn);
             String saleSlotId = clientUsername + "Slot" + slotNo;
             logger.info("saveSales: generated saleSlotId={}", saleSlotId);
 
@@ -198,6 +199,7 @@ public class SalesServiceImpl implements SalesService {
             FarmerLedger farmerLedger = new FarmerLedger();
             farmerLedger.setClientId(clientId);
             farmerLedger.setClientUsername(clientUsername);
+            farmerLedger.setGroupId(groupId);
             farmerLedger.setFarmerId(farmerId);
             farmerLedger.setFarmerName(farmerName.trim());
             farmerLedger.setSalesDate(date);
@@ -218,6 +220,7 @@ public class SalesServiceImpl implements SalesService {
                 BuyerLedger buyerLedger = new BuyerLedger();
                 buyerLedger.setClientId(clientId);
                 buyerLedger.setClientUsername(clientUsername);
+                buyerLedger.setGroupId(groupId);
                 buyerLedger.setBuyerId(buyerId);
                 buyerLedger.setBuyerName(customerName);
                 buyerLedger.setSalesDate(date);
@@ -241,6 +244,7 @@ public class SalesServiceImpl implements SalesService {
                 FarmerTransaction auditTxn = new FarmerTransaction();
                 auditTxn.setClientId(clientId);
                 auditTxn.setClientUsername(clientUsername);
+                auditTxn.setGroupId(groupId);
                 auditTxn.setFarmerId(farmerId);
                 auditTxn.setFarmerName(farmerName.trim());
                 auditTxn.setTransactionDate(date);
@@ -253,10 +257,11 @@ public class SalesServiceImpl implements SalesService {
             }
 
             // === Task 2 & 3: Handle BLOOMBUDDY_SALES_TOTALSUMMARY DEBIT_AMT ===
-            Map<String, Object> existingSummary = salesTotalSummaryDao.findRow(clientId, farmerId, date);
+            Map<String, Object> existingSummary = salesTotalSummaryDao.findRow(groupId, farmerId, date);
             SalesTotalSummary summary = new SalesTotalSummary();
             summary.setClientId(clientId);
             summary.setClientUsername(clientUsername);
+            summary.setGroupId(groupId);
             summary.setFarmerId(farmerId);
             summary.setFarmerName(farmerName.trim());
             summary.setSalesDate(date);
@@ -265,7 +270,7 @@ public class SalesServiceImpl implements SalesService {
             summary.setTotalNetAmt(netAmount);
             if (existingSummary == null) {
                 // Task 2: First-ever summary row - seed DEBIT_AMT from full SUM of BLOOMBUDDY_FARMER_TRANSACTION (includes Task1 insert)
-                BigDecimal totalDebitFromTxn = farmerTransactionDao.sumDebAmt(clientId, farmerId, date, conn);
+                BigDecimal totalDebitFromTxn = farmerTransactionDao.sumDebAmt(groupId, farmerId, date, conn);
                 if (totalDebitFromTxn == null) {
                     totalDebitFromTxn = BigDecimal.ZERO;
                 }
@@ -352,6 +357,7 @@ public class SalesServiceImpl implements SalesService {
         sales.setSalesId(salesId);
         sales.setClientId(clientId);
         sales.setClientUsername(clientUsername);
+        sales.setGroupId(com.billing.config.GroupContext.getGroupId());
         sales.setFarmerName(farmerName.trim());
         sales.setSalesDate(date);
         sales.setFlowerType(flowerType.trim());
@@ -366,9 +372,9 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
-    public List<String> getAutocompleteSuggestions(String field, String query, Long clientId) {
-        logger.debug("getAutocompleteSuggestions: field={}, query={}, clientId={}", field, query, clientId);
-        List<String> master = fetchMasterValues(field, clientId);
+    public List<String> getAutocompleteSuggestions(String field, String query, Long groupId, Long clientId) {
+        logger.debug("getAutocompleteSuggestions: field={}, query={}, groupId={}, clientId={}", field, query, groupId, clientId);
+        List<String> master = fetchMasterValues(field, groupId, clientId);
         if (query == null || query.trim().isEmpty()) {
             return master;
         }
@@ -382,16 +388,16 @@ public class SalesServiceImpl implements SalesService {
         return filtered;
     }
 
-    private List<String> fetchMasterValues(String field, Long clientId) {
-        if (clientId == null) {
+    private List<String> fetchMasterValues(String field, Long groupId, Long clientId) {
+        if (groupId == null) {
             return new ArrayList<>();
         }
         if ("farmer".equalsIgnoreCase(field)) {
-            return farmerMasterDao.findNamesByClientId(clientId);
+            return farmerMasterDao.findNamesByGroupId(groupId);
         } else if ("flower".equalsIgnoreCase(field)) {
-            return flowerMasterDao.findNamesByClientId(clientId);
+            return flowerMasterDao.findNamesByGroupId(groupId);
         } else if ("customer".equalsIgnoreCase(field)) {
-            return buyerMasterDao.findNamesByClientId(clientId);
+            return buyerMasterDao.findNamesByGroupId(groupId);
         }
         return new ArrayList<>();
     }
@@ -455,7 +461,7 @@ public class SalesServiceImpl implements SalesService {
                 continue;
             }
             int sessionTotal = entry.getValue();
-            Map<String, Object> config = bagCountConfigService.getConfig(clientId, farmerId, flowerId, date);
+            Map<String, Object> config = bagCountConfigService.getConfig(com.billing.config.GroupContext.requireGroupId(), farmerId, flowerId, date);
             if (config == null) {
                 continue;
             }
@@ -464,7 +470,7 @@ public class SalesServiceImpl implements SalesService {
                 continue;
             }
             int configuredLimit = ((Number) limitObj).intValue();
-            int savedTotal = bagCountConfigService.getSavedBagTotal(clientId, farmerId, flowerId, date);
+            int savedTotal = bagCountConfigService.getSavedBagTotal(com.billing.config.GroupContext.requireGroupId(), farmerId, flowerId, date);
             if (savedTotal + sessionTotal > configuredLimit) {
                 String flowerName = config.get("flowerName") == null ? flowerId : String.valueOf(config.get("flowerName"));
                 throw new IllegalArgumentException(

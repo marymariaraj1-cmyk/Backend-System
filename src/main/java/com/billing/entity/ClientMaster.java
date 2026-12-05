@@ -11,6 +11,12 @@ public class ClientMaster {
     @Column(name = "CLIENT_ID")
     private Long clientId;
 
+    @Column(name = "GROUP_ID", nullable = false)
+    private Long groupId;
+
+    @Transient
+    private String groupName;
+
     @Column(name = "CLIENT_USERNAME", unique = true, nullable = false, length = 50)
     private String clientUsername;
 
@@ -38,6 +44,22 @@ public class ClientMaster {
 
     public void setClientId(Long clientId) {
         this.clientId = clientId;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
+    }
+
+    public String getGroupName() {
+        return groupName;
+    }
+
+    public void setGroupName(String groupName) {
+        this.groupName = groupName;
     }
 
     public String getClientUsername() {

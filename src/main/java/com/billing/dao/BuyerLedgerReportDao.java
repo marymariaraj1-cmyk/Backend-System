@@ -7,14 +7,14 @@ import java.util.Map;
 
 public interface BuyerLedgerReportDao {
 
-    List<Map<String, Object>> findByDateRange(Long clientId, String clientUsername, String buyerId,
+    List<Map<String, Object>> findByDateRange(Long groupId, String buyerId,
                                               LocalDate fromDate, LocalDate toDate);
 
-    List<Map<String, Object>> findAll(Long clientId, String clientUsername, String buyerId);
+    List<Map<String, Object>> findAll(Long groupId, String buyerId);
 
-    List<Map<String, Object>> findBuyerList(Long clientId);
+    List<Map<String, Object>> findBuyerList(Long groupId);
 
-    BigDecimal findConfiguredOpeningBalance(Long clientId, String buyerId);
+    BigDecimal findConfiguredOpeningBalance(Long groupId, String buyerId);
 
-    LocalDate findConfiguredOpeningBalanceDate(Long clientId, String buyerId);
+    LocalDate findConfiguredOpeningBalanceDate(Long groupId, String buyerId);
 }

@@ -100,12 +100,13 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
     @Override
     public List<Sales> saveMultiSales(List<MultiSalesLine> lines, String debitAmountStr, Long clientId, String clientUsername) {
         logger.info("saveMultiSales: entering, lineCount={}, debitAmount={}, clientId={}", lines == null ? 0 : lines.size(), debitAmountStr, clientId);
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
 
         if (lines == null || lines.isEmpty()) {
             throw new IllegalArgumentException("At least one sales row is required");
         }
 
-        List<String> validFlowers = flowerMasterDao.findNamesByClientId(clientId);
+        List<String> validFlowers = flowerMasterDao.findNamesByGroupId(groupId);
         Set<String> flowerSet = validFlowers.stream()
                 .map(String::trim).map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
@@ -118,12 +119,12 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
             }
             validateLine(line);
 
-            String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, line.getFarmerName().trim());
+            String farmerId = farmerMasterDao.findIdByNameAndGroupId(groupId, line.getFarmerName().trim());
             if (farmerId == null) {
                 throw new IllegalArgumentException("Farmer '" + line.getFarmerName() + "' not found in Farmer Master. Please add it there first.");
             }
 
-            String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, line.getCustomerName().trim());
+            String buyerId = buyerMasterDao.findIdByNameAndGroupId(groupId, line.getCustomerName().trim());
             if (buyerId == null) {
                 throw new IllegalArgumentException("Buyer '" + line.getCustomerName() + "' not found in Buyer Master. Please add it there first.");
             }
@@ -132,7 +133,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                 throw new IllegalArgumentException("Flower '" + line.getFlowerType() + "' not found in Flower Master. Please add it there first.");
             }
 
-            String flowerId = flowerMasterDao.findIdByNameAndClientId(clientId, line.getFlowerType().trim());
+            String flowerId = flowerMasterDao.findIdByNameAndGroupId(groupId, line.getFlowerType().trim());
 
             BigDecimal weight = BigDecimal.ZERO;
             BigDecimal rate = BigDecimal.ZERO;
@@ -147,6 +148,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
             Sales sales = new Sales();
             sales.setClientId(clientId);
             sales.setClientUsername(clientUsername);
+            sales.setGroupId(groupId);
             sales.setFarmerId(farmerId);
             sales.setFarmerName(line.getFarmerName().trim());
             sales.setSalesDate(date);
@@ -166,7 +168,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                 .map(Sales::getPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal commissionRate = commissionConfigService.getCommissionPercent(clientId).movePointLeft(2);
+        BigDecimal commissionRate = commissionConfigService.getCommissionPercent(groupId).movePointLeft(2);
         BigDecimal commission = RoundOffUtil.round(grandTotal.multiply(commissionRate));
         BigDecimal netAmount = RoundOffUtil.round(grandTotal.subtract(commission));
         BigDecimal finalTotal = netAmount;
@@ -187,7 +189,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, conn);
+            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, groupId, conn);
             String saleSlotId = clientUsername + "Slot" + slotNo;
 
             for (Sales sales : entities) {
@@ -224,6 +226,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                 FarmerLedger farmerLedger = new FarmerLedger();
                 farmerLedger.setClientId(clientId);
                 farmerLedger.setClientUsername(clientUsername);
+                farmerLedger.setGroupId(groupId);
                 farmerLedger.setFarmerId(farmerId);
                 farmerLedger.setFarmerName(farmerName);
                 farmerLedger.setSalesDate(date);
@@ -255,6 +258,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                     FarmerTransaction auditTxn = new FarmerTransaction();
                     auditTxn.setClientId(clientId);
                     auditTxn.setClientUsername(clientUsername);
+                    auditTxn.setGroupId(groupId);
                     auditTxn.setFarmerId(farmerId);
                     auditTxn.setFarmerName(farmerName);
                     auditTxn.setTransactionDate(date);
@@ -267,10 +271,11 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                 }
 
                 // === Task 2 & 3: Handle BLOOMBUDDY_SALES_TOTALSUMMARY DEBIT_AMT ===
-                Map<String, Object> existingSummary = salesTotalSummaryDao.findRow(clientId, farmerId, date);
+                Map<String, Object> existingSummary = salesTotalSummaryDao.findRow(groupId, farmerId, date);
                 SalesTotalSummary summary = new SalesTotalSummary();
                 summary.setClientId(clientId);
                 summary.setClientUsername(clientUsername);
+                summary.setGroupId(groupId);
                 summary.setFarmerId(farmerId);
                 summary.setFarmerName(farmerName);
                 summary.setSalesDate(date);
@@ -279,7 +284,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                 summary.setTotalNetAmt(farmerCredit);
                 if (existingSummary == null) {
                     // Task 2: First-ever summary row - seed DEBIT from SUM of farmer transactions (includes Task1 if inserted)
-                    BigDecimal totalDebitFromTxn = farmerTransactionDao.sumDebAmt(clientId, farmerId, date, conn);
+                    BigDecimal totalDebitFromTxn = farmerTransactionDao.sumDebAmt(groupId, farmerId, date, conn);
                     if (totalDebitFromTxn == null) {
                         totalDebitFromTxn = BigDecimal.ZERO;
                     }
@@ -307,6 +312,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                 BuyerLedger buyerLedger = new BuyerLedger();
                 buyerLedger.setClientId(clientId);
                 buyerLedger.setClientUsername(clientUsername);
+                buyerLedger.setGroupId(groupId);
                 buyerLedger.setBuyerId(buyerId);
                 buyerLedger.setBuyerName(customerName);
                 buyerLedger.setSalesDate(date);
@@ -345,7 +351,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
     @Override
     public List<Map<String, Object>> getTodayEntries(Long clientId) {
         LocalDate today = SalesUtil.today();
-        List<Sales> rows = multiSalesEntryDao.findByClientIdAndDate(clientId, today);
+        List<Sales> rows = multiSalesEntryDao.findByGroupIdAndDate(com.billing.config.GroupContext.requireGroupId(), today);
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (Sales s : rows) {
@@ -367,9 +373,9 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
     @Override
     public Map<String, List<String>> getMasterNames(Long clientId) {
         Map<String, List<String>> data = new HashMap<>();
-        data.put("farmers", farmerMasterDao.findNamesByClientId(clientId));
-        data.put("flowers", flowerMasterDao.findNamesByClientId(clientId));
-        data.put("buyers", buyerMasterDao.findNamesByClientId(clientId));
+        data.put("farmers", farmerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId()));
+        data.put("flowers", flowerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId()));
+        data.put("buyers", buyerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId()));
         return data;
     }
 
@@ -432,7 +438,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                 continue;
             }
             int sessionTotal = entry.getValue();
-            Map<String, Object> config = bagCountConfigService.getConfig(clientId, farmerId, flowerId, date);
+            Map<String, Object> config = bagCountConfigService.getConfig(com.billing.config.GroupContext.requireGroupId(), farmerId, flowerId, date);
             if (config == null) {
                 continue;
             }
@@ -441,7 +447,7 @@ public class MultiSalesEntryServiceImpl implements MultiSalesEntryService {
                 continue;
             }
             int configuredLimit = ((Number) limitObj).intValue();
-            int savedTotal = bagCountConfigService.getSavedBagTotal(clientId, farmerId, flowerId, date);
+            int savedTotal = bagCountConfigService.getSavedBagTotal(com.billing.config.GroupContext.requireGroupId(), farmerId, flowerId, date);
             if (savedTotal + sessionTotal > configuredLimit) {
                 String flowerName = config.get("flowerName") == null ? flowerId : String.valueOf(config.get("flowerName"));
                 throw new IllegalArgumentException(

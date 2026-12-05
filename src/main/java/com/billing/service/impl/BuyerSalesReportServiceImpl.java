@@ -36,8 +36,6 @@ public class BuyerSalesReportServiceImpl implements BuyerSalesReportService {
             "neft", "rtgs", "imps"
     ));
 
-    private static final BigDecimal ZERO = BigDecimal.ZERO;
-
     private final BuyerSalesReportDao buyerSalesReportDao;
     private final BuyerLedgerDao buyerLedgerDao;
 
@@ -48,9 +46,9 @@ public class BuyerSalesReportServiceImpl implements BuyerSalesReportService {
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerSalesByDate(Long clientId, String clientUsername, String buyerId, LocalDate date, String ledgerActive) {
-        logger.info("getBuyerSalesByDate: clientId={}, buyerId={}, date={}, ledgerActive={}", clientId, buyerId, date, ledgerActive);
-        String salesIdsStr = buyerLedgerDao.findSalesIds(clientId, buyerId, date, ledgerActive);
+    public List<Map<String, Object>> getBuyerSalesByDate(Long groupId, String buyerId, LocalDate date, String ledgerActive) {
+        logger.info("getBuyerSalesByDate: groupId={}, buyerId={}, date={}, ledgerActive={}", groupId, buyerId, date, ledgerActive);
+        String salesIdsStr = buyerLedgerDao.findSalesIds(groupId, buyerId, date, ledgerActive);
         if (salesIdsStr == null || salesIdsStr.trim().isEmpty()) {
             return Collections.emptyList();
         }
@@ -58,7 +56,7 @@ public class BuyerSalesReportServiceImpl implements BuyerSalesReportService {
         if (ids.isEmpty()) {
             return Collections.emptyList();
         }
-        return buyerSalesReportDao.findSalesByIds(clientId, ids);
+        return buyerSalesReportDao.findSalesByIds(groupId, ids);
     }
 
     private List<Long> parseSalesIds(String salesIdsStr) {
@@ -81,12 +79,12 @@ public class BuyerSalesReportServiceImpl implements BuyerSalesReportService {
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerSalesReport(Long clientId, String clientUsername, LocalDate fromDate, LocalDate toDate) {
-        logger.info("getBuyerSalesReport: clientId={}, clientUsername={}, fromDate={}, toDate={}", clientId, clientUsername, fromDate, toDate);
+    public List<Map<String, Object>> getBuyerSalesReport(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("getBuyerSalesReport: groupId={}, fromDate={}, toDate={}", groupId, fromDate, toDate);
 
-        List<Map<String, Object>> summaryRows = buyerSalesReportDao.findBuyerSummaryByDateRange(clientId, clientUsername, fromDate, toDate);
-        List<Map<String, Object>> discountRows = buyerSalesReportDao.findDiscountByDateRange(clientId, fromDate, toDate);
-        List<Map<String, Object>> rawDetailRows = buyerSalesReportDao.findSalesDetailByDateRange(clientId, clientUsername, fromDate, toDate);
+        List<Map<String, Object>> summaryRows = buyerSalesReportDao.findBuyerSummaryByDateRange(groupId, fromDate, toDate);
+        List<Map<String, Object>> discountRows = buyerSalesReportDao.findDiscountByDateRange(groupId, fromDate, toDate);
+        List<Map<String, Object>> rawDetailRows = buyerSalesReportDao.findSalesDetailByDateRange(groupId, fromDate, toDate);
 
         Map<String, BigDecimal> discountByBuyer = new LinkedHashMap<>();
         for (Map<String, Object> discount : discountRows) {
@@ -129,12 +127,9 @@ public class BuyerSalesReportServiceImpl implements BuyerSalesReportService {
         if (customerName == null) return false;
         String lower = customerName.trim().toLowerCase(Locale.ROOT);
         if (DIRECT_PAYMENT_NAMES.contains(lower)) return true;
-        if (lower.contains("cash") || lower.contains("upi") || lower.contains("google pay")
+        return lower.contains("cash") || lower.contains("upi") || lower.contains("google pay")
                 || lower.contains("gpay") || lower.contains("phonepe") || lower.contains("paytm")
                 || lower.contains("online") || lower.contains("card payment")
-                || lower.contains("neft") || lower.contains("rtgs") || lower.contains("imps")) {
-            return true;
-        }
-        return false;
+                || lower.contains("neft") || lower.contains("rtgs") || lower.contains("imps");
     }
 }

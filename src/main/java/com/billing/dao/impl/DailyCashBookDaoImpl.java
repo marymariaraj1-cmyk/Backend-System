@@ -25,7 +25,7 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
 
     private static final String BUYER_PURCHASE_TOTAL_SQL =
             "SELECT COALESCE(SUM(PRICE), 0) AS TOTAL FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = ? " +
+            "WHERE GROUP_ID = ? AND SALES_DATE = ? " +
             "AND BUYER_ID IS NOT NULL " +
             "AND CUST_NAME IS NOT NULL " +
             "AND LOWER(CUST_NAME) NOT LIKE '%cash%'";
@@ -33,65 +33,65 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
     private static final String FARMER_EXCESS_DEBIT_LIST_SQL =
             "SELECT FARMER_ID, FARMER_NAME, COALESCE(SUM(EXCESS_DEBIT_AMT), 0) AS AMOUNT " +
             "FROM BLOOMBUDDY_FARMER_TRANSACTION " +
-            "WHERE CLIENT_ID = ? AND TRANSACTION_DATE = ? AND EXCESS_DEBIT_AMT > 0 AND %s " +
+            "WHERE GROUP_ID = ? AND TRANSACTION_DATE = ? AND EXCESS_DEBIT_AMT > 0 AND %s " +
             "GROUP BY FARMER_ID, FARMER_NAME ORDER BY FARMER_NAME ASC";
 
     private static final String BUYER_RECEIVED_TOTAL_SQL =
             "SELECT COALESCE(SUM(CASH_PAID_AMT), 0) AS TOTAL FROM BLOOMBUDDY_BUYER_TRANSACTION " +
-            "WHERE CLIENT_ID = ? AND TRANSACTION_DATE = ? AND PAYMENT_MODE = 'C'";
+            "WHERE GROUP_ID = ? AND TRANSACTION_DATE = ? AND PAYMENT_MODE = 'C'";
 
     private static final String BUYER_RECEIVED_BREAKDOWN_SQL =
             "SELECT BUYER_NAME, COALESCE(SUM(CASH_PAID_AMT), 0) AS TOTAL " +
             "FROM BLOOMBUDDY_BUYER_TRANSACTION " +
-            "WHERE CLIENT_ID = ? AND TRANSACTION_DATE = ? AND PAYMENT_MODE = 'C' " +
+            "WHERE GROUP_ID = ? AND TRANSACTION_DATE = ? AND PAYMENT_MODE = 'C' " +
             "GROUP BY BUYER_NAME ORDER BY BUYER_NAME ASC";
 
     private static final String COMMISSION_TOTAL_SQL =
             "SELECT COALESCE(SUM(COMMISSION_AMT), 0) AS TOTAL FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = ?";
+            "WHERE GROUP_ID = ? AND SALES_DATE = ?";
 
     private static final String INSTALLMENT_TOTAL_SQL =
             "SELECT COALESCE(SUM(FINAL_AMT), 0) AS TOTAL FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = ?";
+            "WHERE GROUP_ID = ? AND SALES_DATE = ?";
 
     private static final String BUYER_PURCHASE_BREAKDOWN_SQL =
             "SELECT CUST_NAME AS BUYER_NAME, COALESCE(SUM(PRICE), 0) AS TOTAL " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = ? " +
+            "WHERE GROUP_ID = ? AND SALES_DATE = ? " +
             "AND BUYER_ID IS NOT NULL AND CUST_NAME IS NOT NULL AND LOWER(CUST_NAME) NOT LIKE '%cash%' " +
             "GROUP BY CUST_NAME ORDER BY CUST_NAME ASC";
 
     private static final String COMMISSION_BREAKDOWN_SQL =
             "SELECT FARMER_NAME, COALESCE(SUM(COMMISSION_AMT), 0) AS TOTAL " +
             "FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = ? " +
+            "WHERE GROUP_ID = ? AND SALES_DATE = ? " +
             "GROUP BY FARMER_NAME ORDER BY FARMER_NAME ASC";
 
     private static final String INSTALLMENT_BREAKDOWN_SQL =
             "SELECT FARMER_NAME, COALESCE(SUM(FINAL_AMT), 0) AS TOTAL " +
             "FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = ? " +
+            "WHERE GROUP_ID = ? AND SALES_DATE = ? " +
             "GROUP BY FARMER_NAME ORDER BY FARMER_NAME ASC";
 
     private static final String FIND_HEADER_SQL =
-            "SELECT DAILY_CASH_BOOK_ID, CLIENT_ID, CLIENT_USERNAME, BOOK_DATE, " +
+            "SELECT DAILY_CASH_BOOK_ID, GROUP_ID, CLIENT_ID, CLIENT_USERNAME, BOOK_DATE, " +
             "MANUAL_DEBIT_VALUES, MANUAL_CREDIT_VALUES, MANUAL_DEBIT_TOTAL, MANUAL_CREDIT_TOTAL, " +
             "BUYER_PURCHASE_TOTAL, FARMER_EXCESS_DEBIT_CASH, " +
             "BUYER_RECEIVED_TOTAL, COMMISSION_TOTAL, INSTALLMENT_TOTAL, " +
             "FARMER_EXCESS_DEBIT_NONCASH, TOTAL_DEBIT_SIDE, TOTAL_CREDIT_SIDE, CLOSING_BALANCE, REMARKS " +
-            "FROM BLOOMBUDDY_DAILY_CASH_BOOK WHERE CLIENT_ID = ? AND BOOK_DATE = ?";
+            "FROM BLOOMBUDDY_DAILY_CASH_BOOK WHERE GROUP_ID = ? AND BOOK_DATE = ?";
 
     private static final String FIND_HEADER_ID_SQL =
-            "SELECT DAILY_CASH_BOOK_ID FROM BLOOMBUDDY_DAILY_CASH_BOOK WHERE CLIENT_ID = ? AND BOOK_DATE = ?";
+            "SELECT DAILY_CASH_BOOK_ID FROM BLOOMBUDDY_DAILY_CASH_BOOK WHERE GROUP_ID = ? AND BOOK_DATE = ?";
 
     private static final String UPSERT_HEADER_SQL =
-            "INSERT INTO BLOOMBUDDY_DAILY_CASH_BOOK (CLIENT_ID, CLIENT_USERNAME, BOOK_DATE, " +
+            "INSERT INTO BLOOMBUDDY_DAILY_CASH_BOOK (GROUP_ID, CLIENT_ID, CLIENT_USERNAME, BOOK_DATE, " +
             "MANUAL_DEBIT_VALUES, MANUAL_CREDIT_VALUES, MANUAL_DEBIT_TOTAL, MANUAL_CREDIT_TOTAL, " +
             "BUYER_PURCHASE_TOTAL, FARMER_EXCESS_DEBIT_CASH, " +
             "BUYER_RECEIVED_TOTAL, COMMISSION_TOTAL, INSTALLMENT_TOTAL, " +
             "FARMER_EXCESS_DEBIT_NONCASH, TOTAL_DEBIT_SIDE, TOTAL_CREDIT_SIDE, CLOSING_BALANCE, REMARKS) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-            "ON DUPLICATE KEY UPDATE CLIENT_USERNAME = VALUES(CLIENT_USERNAME), " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+            "ON DUPLICATE KEY UPDATE CLIENT_ID = VALUES(CLIENT_ID), CLIENT_USERNAME = VALUES(CLIENT_USERNAME), " +
             "MANUAL_DEBIT_VALUES = VALUES(MANUAL_DEBIT_VALUES), MANUAL_CREDIT_VALUES = VALUES(MANUAL_CREDIT_VALUES), " +
             "MANUAL_DEBIT_TOTAL = VALUES(MANUAL_DEBIT_TOTAL), MANUAL_CREDIT_TOTAL = VALUES(MANUAL_CREDIT_TOTAL), " +
             "BUYER_PURCHASE_TOTAL = VALUES(BUYER_PURCHASE_TOTAL), " +
@@ -103,7 +103,7 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
             "CLOSING_BALANCE = VALUES(CLOSING_BALANCE), REMARKS = VALUES(REMARKS)";
 
     private static final String FIND_DETAILS_SQL =
-            "SELECT CASH_BOOK_DETAIL_ID, DAILY_CASH_BOOK_ID, CLIENT_ID, BOOK_DATE, " +
+            "SELECT CASH_BOOK_DETAIL_ID, DAILY_CASH_BOOK_ID, GROUP_ID, CLIENT_ID, BOOK_DATE, " +
             "ENTRY_TYPE, ENTRY_LABEL, FARMER_ID, AMOUNT, DISPLAY_ORDER " +
             "FROM BLOOMBUDDY_DAILY_CASH_BOOK_DETAIL WHERE DAILY_CASH_BOOK_ID = ? ORDER BY DISPLAY_ORDER ASC";
 
@@ -111,9 +111,9 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
             "DELETE FROM BLOOMBUDDY_DAILY_CASH_BOOK_DETAIL WHERE DAILY_CASH_BOOK_ID = ?";
 
     private static final String INSERT_DETAIL_SQL =
-            "INSERT INTO BLOOMBUDDY_DAILY_CASH_BOOK_DETAIL (DAILY_CASH_BOOK_ID, CLIENT_ID, CLIENT_USERNAME, " +
+            "INSERT INTO BLOOMBUDDY_DAILY_CASH_BOOK_DETAIL (DAILY_CASH_BOOK_ID, GROUP_ID, CLIENT_ID, CLIENT_USERNAME, " +
             "BOOK_DATE, ENTRY_TYPE, ENTRY_LABEL, FARMER_ID, AMOUNT, DISPLAY_ORDER) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private final DataSource dataSource;
 
@@ -122,41 +122,41 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
     }
 
     @Override
-    public BigDecimal sumBuyerPurchaseTotal(Long clientId, LocalDate bookDate) {
-        return querySingleTotal(BUYER_PURCHASE_TOTAL_SQL, clientId, bookDate, "sumBuyerPurchaseTotal");
+    public BigDecimal sumBuyerPurchaseTotal(Long groupId, LocalDate bookDate) {
+        return querySingleTotal(BUYER_PURCHASE_TOTAL_SQL, groupId, bookDate, "sumBuyerPurchaseTotal");
     }
 
     @Override
-    public List<Map<String, Object>> findFarmerExcessDebitCashList(Long clientId, LocalDate bookDate) {
-        return findFarmerExcessDebitList(clientId, bookDate, "PAYMENT_MODE = 'C'");
+    public List<Map<String, Object>> findFarmerExcessDebitCashList(Long groupId, LocalDate bookDate) {
+        return findFarmerExcessDebitList(groupId, bookDate, "PAYMENT_MODE = 'C'");
     }
 
     @Override
-    public BigDecimal sumBuyerReceivedTotal(Long clientId, LocalDate bookDate) {
-        return querySingleTotal(BUYER_RECEIVED_TOTAL_SQL, clientId, bookDate, "sumBuyerReceivedTotal");
+    public BigDecimal sumBuyerReceivedTotal(Long groupId, LocalDate bookDate) {
+        return querySingleTotal(BUYER_RECEIVED_TOTAL_SQL, groupId, bookDate, "sumBuyerReceivedTotal");
     }
 
     @Override
-    public BigDecimal sumCommissionTotal(Long clientId, LocalDate bookDate) {
-        return querySingleTotal(COMMISSION_TOTAL_SQL, clientId, bookDate, "sumCommissionTotal");
+    public BigDecimal sumCommissionTotal(Long groupId, LocalDate bookDate) {
+        return querySingleTotal(COMMISSION_TOTAL_SQL, groupId, bookDate, "sumCommissionTotal");
     }
 
     @Override
-    public BigDecimal sumInstallmentTotal(Long clientId, LocalDate bookDate) {
-        return querySingleTotal(INSTALLMENT_TOTAL_SQL, clientId, bookDate, "sumInstallmentTotal");
+    public BigDecimal sumInstallmentTotal(Long groupId, LocalDate bookDate) {
+        return querySingleTotal(INSTALLMENT_TOTAL_SQL, groupId, bookDate, "sumInstallmentTotal");
     }
 
     @Override
-    public List<Map<String, Object>> findFarmerExcessDebitNonCashList(Long clientId, LocalDate bookDate) {
-        return findFarmerExcessDebitList(clientId, bookDate, "PAYMENT_MODE <> 'C'");
+    public List<Map<String, Object>> findFarmerExcessDebitNonCashList(Long groupId, LocalDate bookDate) {
+        return findFarmerExcessDebitList(groupId, bookDate, "PAYMENT_MODE <> 'C'");
     }
 
     @Override
-    public List<Map<String, Object>> findBuyerPurchaseBreakdown(Long clientId, LocalDate bookDate) {
+    public List<Map<String, Object>> findBuyerPurchaseBreakdown(Long groupId, LocalDate bookDate) {
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(BUYER_PURCHASE_BREAKDOWN_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(bookDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -174,25 +174,25 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
     }
 
     @Override
-    public List<Map<String, Object>> findBuyerReceivedBreakdown(Long clientId, LocalDate bookDate) {
-        return runPartyBreakdown(BUYER_RECEIVED_BREAKDOWN_SQL, "BUYER_NAME", clientId, bookDate);
+    public List<Map<String, Object>> findBuyerReceivedBreakdown(Long groupId, LocalDate bookDate) {
+        return runPartyBreakdown(BUYER_RECEIVED_BREAKDOWN_SQL, "BUYER_NAME", groupId, bookDate);
     }
 
     @Override
-    public List<Map<String, Object>> findCommissionBreakdown(Long clientId, LocalDate bookDate) {
-        return runPartyBreakdown(COMMISSION_BREAKDOWN_SQL, "FARMER_NAME", clientId, bookDate);
+    public List<Map<String, Object>> findCommissionBreakdown(Long groupId, LocalDate bookDate) {
+        return runPartyBreakdown(COMMISSION_BREAKDOWN_SQL, "FARMER_NAME", groupId, bookDate);
     }
 
     @Override
-    public List<Map<String, Object>> findInstallmentBreakdown(Long clientId, LocalDate bookDate) {
-        return runPartyBreakdown(INSTALLMENT_BREAKDOWN_SQL, "FARMER_NAME", clientId, bookDate);
+    public List<Map<String, Object>> findInstallmentBreakdown(Long groupId, LocalDate bookDate) {
+        return runPartyBreakdown(INSTALLMENT_BREAKDOWN_SQL, "FARMER_NAME", groupId, bookDate);
     }
 
-    private List<Map<String, Object>> runPartyBreakdown(String sql, String nameColumn, Long clientId, LocalDate bookDate) {
+    private List<Map<String, Object>> runPartyBreakdown(String sql, String nameColumn, Long groupId, LocalDate bookDate) {
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(bookDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -209,10 +209,10 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
         return results;
     }
 
-    private BigDecimal querySingleTotal(String sql, Long clientId, LocalDate bookDate, String op) {
+    private BigDecimal querySingleTotal(String sql, Long groupId, LocalDate bookDate, String op) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(bookDate));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -227,12 +227,12 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
         return BigDecimal.ZERO;
     }
 
-    private List<Map<String, Object>> findFarmerExcessDebitList(Long clientId, LocalDate bookDate, String modeFilter) {
+    private List<Map<String, Object>> findFarmerExcessDebitList(Long groupId, LocalDate bookDate, String modeFilter) {
         List<Map<String, Object>> results = new ArrayList<>();
         String sql = String.format(FARMER_EXCESS_DEBIT_LIST_SQL, modeFilter);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(bookDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -252,15 +252,17 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
     }
 
     @Override
-    public Map<String, Object> findHeaderByClientAndDate(Long clientId, LocalDate bookDate) {
+    public Map<String, Object> findHeaderByGroupAndDate(Long groupId, LocalDate bookDate) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_HEADER_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(bookDate));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("dailyCashBookId", rs.getLong("DAILY_CASH_BOOK_ID"));
+                    long gid = rs.getLong("GROUP_ID");
+                    row.put("groupId", rs.wasNull() ? null : gid);
                     row.put("clientId", rs.getLong("CLIENT_ID"));
                     row.put("bookDate", rs.getDate("BOOK_DATE").toLocalDate().toString());
                     row.put("manualDebitValues", rs.getString("MANUAL_DEBIT_VALUES"));
@@ -281,7 +283,7 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
                 }
             }
         } catch (SQLException e) {
-            logger.error("DailyCashBook findHeaderByClientAndDate: SQL exception", e);
+            logger.error("DailyCashBook findHeaderByGroupAndDate: SQL exception", e);
             throw new RuntimeException("Failed to fetch daily cash book", e);
         }
         return null;
@@ -314,10 +316,11 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
     @Override
     public Long upsertHeader(Map<String, Object> header, Connection conn) {
         try (PreparedStatement ps = conn.prepareStatement(UPSERT_HEADER_SQL)) {
-            ps.setLong(1, (Long) header.get("clientId"));
-            ps.setString(2, (String) header.get("clientUsername"));
-            ps.setDate(3, java.sql.Date.valueOf((LocalDate) header.get("bookDate")));
-            int i = 4;
+            ps.setLong(1, (Long) header.get("groupId"));
+            ps.setLong(2, (Long) header.get("clientId"));
+            ps.setString(3, (String) header.get("clientUsername"));
+            ps.setDate(4, java.sql.Date.valueOf((LocalDate) header.get("bookDate")));
+            int i = 5;
             ps.setString(i++, (String) header.get("manualDebitValues"));
             ps.setString(i++, (String) header.get("manualCreditValues"));
             ps.setBigDecimal(i++, (BigDecimal) header.get("manualDebitTotal"));
@@ -338,7 +341,7 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
             throw new RuntimeException("Failed to save daily cash book", e);
         }
         try (PreparedStatement ps = conn.prepareStatement(FIND_HEADER_ID_SQL)) {
-            ps.setLong(1, (Long) header.get("clientId"));
+            ps.setLong(1, (Long) header.get("groupId"));
             ps.setDate(2, java.sql.Date.valueOf((LocalDate) header.get("bookDate")));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -364,19 +367,20 @@ public class DailyCashBookDaoImpl implements DailyCashBookDao {
     }
 
     @Override
-    public void insertDetail(Long headerId, Long clientId, String clientUsername, LocalDate bookDate,
+    public void insertDetail(Long headerId, Long groupId, Long clientId, String clientUsername, LocalDate bookDate,
                              String entryType, String entryLabel, String farmerId, BigDecimal amount,
                              int displayOrder, Connection conn) {
         try (PreparedStatement ps = conn.prepareStatement(INSERT_DETAIL_SQL)) {
             ps.setLong(1, headerId);
-            ps.setLong(2, clientId);
-            ps.setString(3, clientUsername);
-            ps.setDate(4, java.sql.Date.valueOf(bookDate));
-            ps.setString(5, entryType);
-            ps.setString(6, entryLabel);
-            ps.setString(7, farmerId);
-            ps.setBigDecimal(8, amount);
-            ps.setInt(9, displayOrder);
+            ps.setLong(2, groupId);
+            ps.setLong(3, clientId);
+            ps.setString(4, clientUsername);
+            ps.setDate(5, java.sql.Date.valueOf(bookDate));
+            ps.setString(6, entryType);
+            ps.setString(7, entryLabel);
+            ps.setString(8, farmerId);
+            ps.setBigDecimal(9, amount);
+            ps.setInt(10, displayOrder);
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("DailyCashBook insertDetail: SQL exception", e);

@@ -55,7 +55,7 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
 
     @Override
     public List<String> getBuyerNames(Long clientId) {
-        List<String> all = buyerMasterDao.findNamesByClientId(clientId);
+        List<String> all = buyerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId());
         return all.stream()
                 .filter(name -> EXCLUDED_BUYER_NAMES.stream()
                         .noneMatch(ex -> name.trim().toLowerCase().contains(ex)))
@@ -108,7 +108,7 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
             normalizedMode = "C";
         }
 
-        String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, buyerName.trim());
+        String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), buyerName.trim());
         if (buyerId == null) {
             throw new IllegalArgumentException("Buyer '" + buyerName + "' not found in Buyer Master.");
         }
@@ -123,6 +123,7 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
             BuyerTransaction txn = new BuyerTransaction();
             txn.setClientId(clientId);
             txn.setClientUsername(clientUsername);
+            txn.setGroupId(com.billing.config.GroupContext.requireGroupId());
             txn.setBuyerId(buyerId);
             txn.setBuyerName(buyerName.trim());
             txn.setTransactionDate(date);
@@ -174,6 +175,7 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
         BuyerLedger ledger = new BuyerLedger();
         ledger.setClientId(clientId);
         ledger.setClientUsername(clientUsername);
+        ledger.setGroupId(com.billing.config.GroupContext.requireGroupId());
         ledger.setBuyerId(buyerId);
         ledger.setBuyerName(buyerName);
         ledger.setSalesDate(date);
@@ -185,16 +187,17 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
 
     private void applyDiscount(Long clientId, String clientUsername, String buyerId, String buyerName,
                                LocalDate date, BigDecimal discount, Connection conn) {
-        BuyerLedger target = buyerLedgerDao.findRow(clientId, buyerId, date, conn);
+        BuyerLedger target = buyerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), buyerId, date, conn);
         if (target != null && target.getDebitAmt() != null && target.getDebitAmt().compareTo(BigDecimal.ZERO) > 0) {
-            buyerLedgerDao.decreaseDebitAmt(clientId, buyerId, date, discount, conn);
-            buyerLedgerDao.addDiscountAmt(clientId, buyerId, date, discount, conn);
+            buyerLedgerDao.decreaseDebitAmt(com.billing.config.GroupContext.getGroupId(), buyerId, date, discount, conn);
+            buyerLedgerDao.addDiscountAmt(com.billing.config.GroupContext.getGroupId(), buyerId, date, discount, conn);
             return;
         }
         logger.warn("applyDiscount: no buyer ledger entry with debit on transaction date for buyerId={}; recording discount as fresh row with negative debit", buyerId);
         BuyerLedger freshLedger = new BuyerLedger();
         freshLedger.setClientId(clientId);
         freshLedger.setClientUsername(clientUsername);
+        freshLedger.setGroupId(com.billing.config.GroupContext.requireGroupId());
         freshLedger.setBuyerId(buyerId);
         freshLedger.setBuyerName(buyerName);
         freshLedger.setSalesDate(date);
@@ -209,13 +212,13 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
         if (buyerName == null || buyerName.trim().isEmpty()) {
             throw new IllegalArgumentException("Buyer name is required");
         }
-        String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, buyerName.trim());
+        String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), buyerName.trim());
         if (buyerId == null) {
             throw new IllegalArgumentException("Buyer '" + buyerName + "' not found.");
         }
         LocalDate from = SalesUtil.parseDate(fromDate);
         LocalDate to = SalesUtil.parseDate(toDate);
-        List<BuyerTransaction> history = buyerTransactionDao.findByBuyerAndDateRange(clientId, buyerId, from, to);
+        List<BuyerTransaction> history = buyerTransactionDao.findByBuyerAndDateRange(com.billing.config.GroupContext.getGroupId(), buyerId, from, to);
         for (BuyerTransaction txn : history) {
             txn.setCashPaidAmt(RoundOffUtil.round(txn.getCashPaidAmt()));
             txn.setDisAmt(RoundOffUtil.round(txn.getDisAmt()));
@@ -228,16 +231,17 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
         if (buyerName == null || buyerName.trim().isEmpty()) {
             throw new IllegalArgumentException("Buyer name is required");
         }
-        String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, buyerName.trim());
+        String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), buyerName.trim());
         if (buyerId == null) {
             throw new IllegalArgumentException("Buyer '" + buyerName + "' not found.");
         }
-        BigDecimal balance = buyerLedgerDao.getOpeningBalance(clientId, buyerId);
-        BigDecimal obValue = openingBalanceConfigDao.findBuyerOpeningBalance(clientId, buyerId);
-        LocalDate obDate = openingBalanceConfigDao.findBuyerOpeningBalanceDate(clientId, buyerId);
+        BigDecimal balance = buyerLedgerDao.getOpeningBalance(com.billing.config.GroupContext.getGroupId(), buyerId);
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        BigDecimal obValue = openingBalanceConfigDao.findBuyerOpeningBalance(groupId, buyerId);
+        LocalDate obDate = openingBalanceConfigDao.findBuyerOpeningBalanceDate(groupId, buyerId);
         if (obValue != null && obDate != null) {
             try (Connection conn = dataSource.getConnection()) {
-                String active = buyerLedgerDao.findLedgerActive(clientId, buyerId, obDate, conn);
+                String active = buyerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), buyerId, obDate, conn);
                 if ("Y".equalsIgnoreCase(active != null ? active.trim() : "")) {
                     balance = balance.add(obValue);
                 }
@@ -282,7 +286,8 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
      */
     private void assertMutable(BuyerTransaction txn, Connection conn) {
         LocalDate date = txn.getTransactionDate();
-        BuyerLedger ledger = buyerLedgerDao.findRow(txn.getClientId(), txn.getBuyerId(), date, conn);
+        Long groupId = txn.getGroupId() != null ? txn.getGroupId() : com.billing.config.GroupContext.requireGroupId();
+        BuyerLedger ledger = buyerLedgerDao.findRow(groupId, txn.getBuyerId(), date, conn);
 
         if (ledger == null) {
             throw new IllegalArgumentException(
@@ -307,13 +312,13 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
 
         BigDecimal deltaCash = zeroIfNull(newCash).subtract(zeroIfNull(txn.getCashPaidAmt()));
         if (deltaCash.compareTo(BigDecimal.ZERO) != 0) {
-            buyerLedgerDao.decreaseCreditAmt(clientId, buyerId, date, deltaCash.negate(), conn);
+            buyerLedgerDao.decreaseCreditAmt(com.billing.config.GroupContext.getGroupId(), buyerId, date, deltaCash.negate(), conn);
         }
 
         BigDecimal deltaDiscount = zeroIfNull(newDiscount).subtract(zeroIfNull(txn.getDisAmt()));
         if (deltaDiscount.compareTo(BigDecimal.ZERO) != 0) {
-            buyerLedgerDao.adjustDebitAmt(clientId, buyerId, date, deltaDiscount.negate(), conn);
-            buyerLedgerDao.addDiscountAmt(clientId, buyerId, date, deltaDiscount, conn);
+            buyerLedgerDao.adjustDebitAmt(com.billing.config.GroupContext.getGroupId(), buyerId, date, deltaDiscount.negate(), conn);
+            buyerLedgerDao.addDiscountAmt(com.billing.config.GroupContext.getGroupId(), buyerId, date, deltaDiscount, conn);
         }
     }
 
@@ -339,7 +344,7 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            BuyerTransaction txn = buyerTransactionDao.findById(clientId, buyerTransactionId, conn);
+            BuyerTransaction txn = buyerTransactionDao.findById(com.billing.config.GroupContext.getGroupId(), buyerTransactionId, conn);
             if (txn == null) {
                 throw new IllegalArgumentException("Transaction not found");
             }
@@ -347,13 +352,15 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
             assertMutable(txn, conn);
             applyDelta(txn, newCash, newDiscount, conn);
 
-            int updated = buyerTransactionDao.updateAmounts(clientId, buyerTransactionId,
+            int updated = buyerTransactionDao.updateAmounts(com.billing.config.GroupContext.getGroupId(), buyerTransactionId,
                     zeroIfNull(newCash), zeroIfNull(newDiscount), normalizedMode, conn);
             if (updated == 0) {
                 throw new IllegalArgumentException("Transaction not found");
             }
 
-            ledgerSettlementService.settleBuyerIfClosed(clientId, txn.getBuyerId(), txn.getTransactionDate(), conn);
+            ledgerSettlementService.settleBuyerIfClosed(
+                    txn.getGroupId() != null ? txn.getGroupId() : com.billing.config.GroupContext.requireGroupId(),
+                    txn.getBuyerId(), txn.getTransactionDate(), conn);
 
             conn.commit();
             logger.info("updateTransaction: committed, buyerTransactionId={}", buyerTransactionId);
@@ -391,7 +398,7 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            BuyerTransaction txn = buyerTransactionDao.findById(clientId, buyerTransactionId, conn);
+            BuyerTransaction txn = buyerTransactionDao.findById(com.billing.config.GroupContext.getGroupId(), buyerTransactionId, conn);
             if (txn == null) {
                 throw new IllegalArgumentException("Transaction not found");
             }
@@ -399,13 +406,15 @@ public class BuyerTransactionServiceImpl implements BuyerTransactionService {
             assertMutable(txn, conn);
             applyDelta(txn, BigDecimal.ZERO, BigDecimal.ZERO, conn);
 
-            int deleted = buyerTransactionDao.deleteById(clientId, buyerTransactionId, conn);
+            int deleted = buyerTransactionDao.deleteById(com.billing.config.GroupContext.getGroupId(), buyerTransactionId, conn);
             if (deleted == 0) {
                 throw new IllegalArgumentException("Transaction not found");
             }
 
-            buyerLedgerDao.deleteRowIfZero(clientId, txn.getBuyerId(), txn.getTransactionDate(), conn);
-            ledgerSettlementService.settleBuyerIfClosed(clientId, txn.getBuyerId(), txn.getTransactionDate(), conn);
+            buyerLedgerDao.deleteRowIfZero(com.billing.config.GroupContext.getGroupId(), txn.getBuyerId(), txn.getTransactionDate(), conn);
+            ledgerSettlementService.settleBuyerIfClosed(
+                    txn.getGroupId() != null ? txn.getGroupId() : com.billing.config.GroupContext.requireGroupId(),
+                    txn.getBuyerId(), txn.getTransactionDate(), conn);
 
             conn.commit();
             logger.info("deleteTransaction: committed, buyerTransactionId={}", buyerTransactionId);

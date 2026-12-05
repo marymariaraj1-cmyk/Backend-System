@@ -29,20 +29,20 @@ public class FarmerSalesReportDaoImpl implements FarmerSalesReportDao {
     private static final String SELECT_BY_FARMER_DATE_SQL =
             "SELECT FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, CUST_NAME " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND CLIENT_USERNAME = ? AND FARMER_ID = ? AND SALES_DATE = ? " +
+            "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? " +
             "ORDER BY SALES_DATE ASC";
 
     private static final String SELECT_RANGE_SALES_SQL =
             "SELECT FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, CUST_NAME " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND CLIENT_USERNAME = ? AND SALES_DATE BETWEEN ? AND ?" +
+            "WHERE GROUP_ID = ? AND SALES_DATE BETWEEN ? AND ?" +
             SalesUtil.FARMER_SIDE_FILTER +
             " ORDER BY SALES_DATE ASC";
 
     private static final String SELECT_TODAY_SALES_SQL =
             "SELECT FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, CUST_NAME " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND CLIENT_USERNAME = ? AND SALES_DATE = ?" +
+            "WHERE GROUP_ID = ? AND SALES_DATE = ?" +
             SalesUtil.FARMER_SIDE_FILTER +
             " ORDER BY SALES_DATE ASC";
 
@@ -53,15 +53,14 @@ public class FarmerSalesReportDaoImpl implements FarmerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findSalesByFarmerAndDate(Long clientId, String clientUsername, String farmerId, LocalDate date) {
-        logger.info("findSalesByFarmerAndDate: clientId={}, farmerId={}, date={}", clientId, farmerId, date);
+    public List<Map<String, Object>> findSalesByFarmerAndDate(Long groupId, String farmerId, LocalDate date) {
+        logger.info("findSalesByFarmerAndDate: groupId={}, farmerId={}, date={}", groupId, farmerId, date);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_BY_FARMER_DATE_SQL)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setString(3, farmerId);
-            ps.setDate(4, java.sql.Date.valueOf(date));
+            ps.setLong(1, groupId);
+            ps.setString(2, farmerId);
+            ps.setDate(3, java.sql.Date.valueOf(date));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     rows.add(mapSalesRow(rs));
@@ -76,15 +75,14 @@ public class FarmerSalesReportDaoImpl implements FarmerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findSalesByDateRange(Long clientId, String clientUsername, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findSalesByDateRange: clientId={}, fromDate={}, toDate={}", clientId, fromDate, toDate);
+    public List<Map<String, Object>> findSalesByDateRange(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findSalesByDateRange: groupId={}, fromDate={}, toDate={}", groupId, fromDate, toDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_RANGE_SALES_SQL)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setDate(3, java.sql.Date.valueOf(fromDate));
-            ps.setDate(4, java.sql.Date.valueOf(toDate));
+            ps.setLong(1, groupId);
+            ps.setDate(2, java.sql.Date.valueOf(fromDate));
+            ps.setDate(3, java.sql.Date.valueOf(toDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     rows.add(mapSalesRow(rs));
@@ -99,14 +97,13 @@ public class FarmerSalesReportDaoImpl implements FarmerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findTodaySales(Long clientId, String clientUsername) {
-        logger.info("findTodaySales: clientId={}", clientId);
+    public List<Map<String, Object>> findTodaySales(Long groupId) {
+        logger.info("findTodaySales: groupId={}", groupId);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_TODAY_SALES_SQL)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setDate(3, java.sql.Date.valueOf(SalesUtil.today()));
+            ps.setLong(1, groupId);
+            ps.setDate(2, java.sql.Date.valueOf(SalesUtil.today()));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     rows.add(mapSalesRow(rs));
@@ -135,18 +132,18 @@ public class FarmerSalesReportDaoImpl implements FarmerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findSalesByIds(Long clientId, List<Long> salesIds) {
-        logger.info("findSalesByIds: clientId={}, ids={}", clientId, salesIds.size());
+    public List<Map<String, Object>> findSalesByIds(Long groupId, List<Long> salesIds) {
+        logger.info("findSalesByIds: groupId={}, ids={}", groupId, salesIds.size());
         if (salesIds == null || salesIds.isEmpty()) {
             return new ArrayList<>();
         }
         String placeholders = salesIds.stream().map(id -> "?").reduce((a, b) -> a + "," + b).orElse("");
         String sql = "SELECT FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, CUST_NAME "
-                + "FROM BLOOMBUDDY_SALES WHERE CLIENT_ID = ? AND SALES_ID IN (" + placeholders + ") ORDER BY SALES_ID ASC";
+                + "FROM BLOOMBUDDY_SALES WHERE GROUP_ID = ? AND SALES_ID IN (" + placeholders + ") ORDER BY SALES_ID ASC";
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             for (int i = 0; i < salesIds.size(); i++) {
                 ps.setLong(i + 2, salesIds.get(i));
             }

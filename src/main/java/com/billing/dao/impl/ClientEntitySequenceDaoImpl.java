@@ -19,14 +19,18 @@ public class ClientEntitySequenceDaoImpl implements ClientEntitySequenceDao {
             "CREATE TABLE IF NOT EXISTS BLOOMBUDDY_CLIENT_ENTITY_SEQUENCE ("
                     + "CLIENT_ID BIGINT NOT NULL, "
                     + "CLIENT_USERNAME VARCHAR(50) NOT NULL, "
+                    + "GROUP_ID BIGINT NOT NULL DEFAULT 0, "
                     + "ENTITY_TYPE VARCHAR(20) NOT NULL, "
                     + "LAST_SEQ_NO INT NOT NULL DEFAULT 0, "
                     + "PRIMARY KEY (CLIENT_ID, ENTITY_TYPE))";
 
+    private static final String ALTER_GROUP_ID_SQL =
+            "ALTER TABLE BLOOMBUDDY_CLIENT_ENTITY_SEQUENCE ADD COLUMN GROUP_ID BIGINT NOT NULL DEFAULT 0";
+
     private static final String UPSERT_SQL =
-            "INSERT INTO BLOOMBUDDY_CLIENT_ENTITY_SEQUENCE (CLIENT_ID, CLIENT_USERNAME, ENTITY_TYPE, LAST_SEQ_NO) "
-                    + "VALUES (?, ?, ?, 0) "
-                    + "ON DUPLICATE KEY UPDATE CLIENT_USERNAME = VALUES(CLIENT_USERNAME)";
+            "INSERT INTO BLOOMBUDDY_CLIENT_ENTITY_SEQUENCE (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, ENTITY_TYPE, LAST_SEQ_NO) "
+                    + "VALUES (?, ?, ?, ?, 0) "
+                    + "ON DUPLICATE KEY UPDATE CLIENT_USERNAME = VALUES(CLIENT_USERNAME), GROUP_ID = VALUES(GROUP_ID)";
 
     private static final String INCREMENT_SQL =
             "UPDATE BLOOMBUDDY_CLIENT_ENTITY_SEQUENCE SET LAST_SEQ_NO = LAST_SEQ_NO + 1 "
@@ -44,15 +48,26 @@ public class ClientEntitySequenceDaoImpl implements ClientEntitySequenceDao {
             logger.error("ensureTable: failed to create BLOOMBUDDY_CLIENT_ENTITY_SEQUENCE", e);
             throw new RuntimeException("Failed to create entity sequence table", e);
         }
+        try (PreparedStatement ps = conn.prepareStatement(ALTER_GROUP_ID_SQL)) {
+            ps.executeUpdate();
+            logger.info("ensureTable: GROUP_ID column ensured");
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1060) {
+                logger.info("ensureTable: GROUP_ID column already exists, skipping");
+            } else {
+                logger.warn("ensureTable: could not ensure GROUP_ID column (may already exist): {}", e.getMessage());
+            }
+        }
     }
 
     @Override
-    public int nextSeqNumber(Long clientId, String clientUsername, String entityType, Connection conn) {
+    public int nextSeqNumber(Long clientId, String clientUsername, Long groupId, String entityType, Connection conn) {
         try {
             try (PreparedStatement ps = conn.prepareStatement(UPSERT_SQL)) {
                 ps.setLong(1, clientId);
                 ps.setString(2, clientUsername);
-                ps.setString(3, entityType);
+                ps.setLong(3, groupId != null ? groupId : 0L);
+                ps.setString(4, entityType);
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = conn.prepareStatement(INCREMENT_SQL)) {
@@ -66,7 +81,7 @@ public class ClientEntitySequenceDaoImpl implements ClientEntitySequenceDao {
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         int seqNo = rs.getInt("LAST_SEQ_NO");
-                        logger.info("nextSeqNumber: clientId={}, entityType={}, seqNo={}", clientId, entityType, seqNo);
+                        logger.info("nextSeqNumber: clientId={}, groupId={}, entityType={}, seqNo={}", clientId, groupId, entityType, seqNo);
                         return seqNo;
                     }
                 }

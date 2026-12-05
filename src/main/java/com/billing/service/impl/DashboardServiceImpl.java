@@ -32,9 +32,9 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public DashboardData getDashboardData(Long clientId) {
-        if (clientId == null) {
-            logger.info("getDashboardData: no client in session, returning empty dashboard");
+    public DashboardData getDashboardData(Long groupId) {
+        if (groupId == null) {
+            logger.info("getDashboardData: no group in session, returning empty dashboard");
             return emptyDashboard();
         }
 
@@ -43,23 +43,23 @@ public class DashboardServiceImpl implements DashboardService {
         LocalDate monthStart = today.withDayOfMonth(1);
 
         DashboardData data = new DashboardData();
-        data.setKpis(dashboardDao.findTodayKpi(clientId));
-        data.setMasterCounts(dashboardDao.findMasterCounts(clientId));
-        data.setTrend(fillMissingTrendDays(dashboardDao.findSalesTrend(clientId, from, today), from, today));
-        data.setMonthTrend(fillMissingTrendDays(dashboardDao.findSalesTrend(clientId, monthStart, today), monthStart, today));
-        data.setTopFlowers(dashboardDao.findTopFlowersByWeight(clientId, from, today));
-        data.setTopFarmers(dashboardDao.findTopFarmersBySales(clientId, from, today));
-        data.setOutstandingFarmers(dashboardDao.findTopOutstandingFarmers(clientId));
-        data.setOutstandingBuyers(dashboardDao.findTopOutstandingBuyers(clientId));
-        data.setDirectPayments(loadDirectPayments(clientId, today, monthStart));
+        data.setKpis(dashboardDao.findTodayKpi(groupId));
+        data.setMasterCounts(dashboardDao.findMasterCounts(groupId));
+        data.setTrend(fillMissingTrendDays(dashboardDao.findSalesTrend(groupId, from, today), from, today));
+        data.setMonthTrend(fillMissingTrendDays(dashboardDao.findSalesTrend(groupId, monthStart, today), monthStart, today));
+        data.setTopFlowers(dashboardDao.findTopFlowersByWeight(groupId, from, today));
+        data.setTopFarmers(dashboardDao.findTopFarmersBySales(groupId, from, today));
+        data.setOutstandingFarmers(dashboardDao.findTopOutstandingFarmers(groupId));
+        data.setOutstandingBuyers(dashboardDao.findTopOutstandingBuyers(groupId));
+        data.setDirectPayments(loadDirectPayments(groupId, today, monthStart));
 
-        logger.info("getDashboardData: clientId={}, trendDays={}", clientId, TREND_DAYS);
+        logger.info("getDashboardData: groupId={}, trendDays={}", groupId, TREND_DAYS);
         return data;
     }
 
-    private Map<String, Object> loadDirectPayments(Long clientId, LocalDate today, LocalDate monthStart) {
-        Map<String, Object> todayPayments = dashboardDao.findDirectPayments(clientId, today, today);
-        Map<String, Object> monthPayments = dashboardDao.findDirectPayments(clientId, monthStart, today);
+    private Map<String, Object> loadDirectPayments(Long groupId, LocalDate today, LocalDate monthStart) {
+        Map<String, Object> todayPayments = dashboardDao.findDirectPayments(groupId, today, today);
+        Map<String, Object> monthPayments = dashboardDao.findDirectPayments(groupId, monthStart, today);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("cashToday", todayPayments.getOrDefault("cash", BigDecimal.ZERO));
         result.put("upiToday", todayPayments.getOrDefault("upi", BigDecimal.ZERO));

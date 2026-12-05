@@ -84,13 +84,13 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
         if (salesDate == null || salesDate.trim().isEmpty()) {
             throw new IllegalArgumentException("Sales date is required");
         }
-        String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, farmerName.trim());
+        String farmerId = farmerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), farmerName.trim());
         if (farmerId == null) {
             throw new IllegalArgumentException("Farmer name '" + farmerName + "' not found in Farmer Master.");
         }
         LocalDate date = SalesUtil.parseDate(salesDate);
-        List<Map<String, Object>> rows = intakeDirectSaleDao.findFlowerIntakeRows(clientId, farmerId, date);
-        Map<String, Object> summary = salesEditDao.fetchSummary(clientId, farmerId, date);
+        List<Map<String, Object>> rows = intakeDirectSaleDao.findFlowerIntakeRows(com.billing.config.GroupContext.requireGroupId(), farmerId, date);
+        Map<String, Object> summary = salesEditDao.fetchSummary(com.billing.config.GroupContext.requireGroupId(), farmerId, date);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("farmerId", farmerId);
@@ -120,12 +120,12 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
         if (editedRows.isEmpty()) {
             throw new IllegalArgumentException("No edits to save");
         }
-        String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, request.getFarmerName().trim());
+        String farmerId = farmerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), request.getFarmerName().trim());
         if (farmerId == null) {
             throw new IllegalArgumentException("Farmer name '" + request.getFarmerName() + "' not found in Farmer Master.");
         }
         LocalDate date = SalesUtil.parseDate(request.getSalesDate());
-        Set<String> flowerSet = flowerMasterDao.findNamesByClientId(clientId).stream()
+        Set<String> flowerSet = flowerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId()).stream()
                 .map(String::trim).map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
         Connection conn = null;
@@ -133,7 +133,7 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String farmerActive = farmerLedgerDao.findLedgerActive(clientId, farmerId, date, conn);
+            String farmerActive = farmerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
             if (farmerActive == null || !"Y".equals(farmerActive)) {
                 throw new IllegalArgumentException("This sales date belongs to a settled ledger period and cannot be edited.");
             }
@@ -142,7 +142,7 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
                 if (row.getSalesId() == null) {
                     throw new IllegalArgumentException("Sales ID is required for each edited row");
                 }
-                Map<String, Object> existing = salesEditDao.findSalesRow(clientId, row.getSalesId());
+                Map<String, Object> existing = salesEditDao.findSalesRow(com.billing.config.GroupContext.requireGroupId(), row.getSalesId());
                 if (existing == null) {
                     throw new IllegalArgumentException("Sales record not found for SALES_ID=" + row.getSalesId());
                 }
@@ -167,7 +167,7 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
                     throw new IllegalArgumentException("Amount must be greater than zero");
                 }
 
-                String flowerId = flowerMasterDao.findIdByNameAndClientId(clientId, row.getFlowerType().trim());
+                String flowerId = flowerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), row.getFlowerType().trim());
                 BigDecimal weight = BigDecimal.ZERO;
                 BigDecimal rate = BigDecimal.ZERO;
                 if (row.getTotalWeight() != null && !row.getTotalWeight().trim().isEmpty()) {
@@ -196,7 +196,7 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
                     rate = BigDecimal.ZERO;
                 }
 
-                intakeDirectSaleDao.updateSalesRow(row.getSalesId(), clientId, row.getFlowerType().trim(),
+                intakeDirectSaleDao.updateSalesRow(row.getSalesId(), com.billing.config.GroupContext.requireGroupId(), row.getFlowerType().trim(),
                         weight, rate, amount, flowerId, row.getBagCount(), conn);
             }
 
@@ -227,7 +227,7 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
         if (salesId == null) {
             throw new IllegalArgumentException("Sales ID is required");
         }
-        Map<String, Object> existing = salesEditDao.findSalesRow(clientId, salesId);
+        Map<String, Object> existing = salesEditDao.findSalesRow(com.billing.config.GroupContext.requireGroupId(), salesId);
         if (existing == null) {
             throw new IllegalArgumentException("Sales record not found for SALES_ID=" + salesId);
         }
@@ -245,17 +245,17 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String farmerActive = farmerLedgerDao.findLedgerActive(clientId, farmerId, salesDate, conn);
+            String farmerActive = farmerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), farmerId, salesDate, conn);
             if (farmerActive == null || !"Y".equals(farmerActive)) {
                 throw new IllegalArgumentException("This sales date belongs to a settled ledger period and cannot be deleted.");
             }
 
-            salesEditDao.deleteSalesRow(salesId, clientId, conn);
+            salesEditDao.deleteSalesRow(salesId, com.billing.config.GroupContext.requireGroupId(), conn);
 
             // Drop this sales id from the ledger's SALES_IDS before the aggregate recalc rewrites it.
-            FarmerLedger farmerLedger = farmerLedgerDao.findRow(clientId, farmerId, salesDate, conn);
+            FarmerLedger farmerLedger = farmerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), farmerId, salesDate, conn);
             if (farmerLedger != null) {
-                farmerLedgerDao.updateSalesIds(clientId, farmerId, salesDate,
+                farmerLedgerDao.updateSalesIds(com.billing.config.GroupContext.getGroupId(), farmerId, salesDate,
                         removeSalesId(farmerLedger.getSalesIds(), salesId), conn);
             }
 
@@ -287,7 +287,7 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
      */
     private void recalcFarmerAggregate(Long clientId, String clientUsername, String farmerId, String farmerName,
                                        LocalDate date, Connection conn) {
-        List<Map<String, Object>> dayRows = intakeDirectSaleDao.findFarmerDayRowsAll(clientId, farmerId, date, conn);
+        List<Map<String, Object>> dayRows = intakeDirectSaleDao.findFarmerDayRowsAll(com.billing.config.GroupContext.requireGroupId(), farmerId, date, conn);
         BigDecimal total = BigDecimal.ZERO;
         List<String> salesIds = new ArrayList<>();
         String storedName = farmerName;
@@ -304,26 +304,26 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
             BigDecimal debit = currentDebit(clientId, farmerId, date);
             if (debit.compareTo(BigDecimal.ZERO) > 0) {
                 // A Farmer Transaction debit remains for this date; keep it instead of deleting it.
-                salesEditDao.reconcileSummary(clientId, clientUsername, farmerId, farmerName, date,
+                salesEditDao.reconcileSummary(com.billing.config.GroupContext.requireGroupId(), clientId, clientUsername, farmerId, farmerName, date,
                         BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, debit,
                         RoundOffUtil.round(debit.negate()), conn);
-                FarmerLedger ledgerRow = farmerLedgerDao.findRow(clientId, farmerId, date, conn);
+                FarmerLedger ledgerRow = farmerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
                 if (ledgerRow != null) {
-                    farmerLedgerDao.setCreditAmt(clientId, clientUsername, farmerId, farmerName, date,
+                    farmerLedgerDao.setCreditAmt(com.billing.config.GroupContext.getGroupId(), clientUsername, farmerId, farmerName, date,
                             RoundOffUtil.round(debit.negate()), conn);
-                    farmerLedgerDao.updateSalesIds(clientId, farmerId, date, null, conn);
+                    farmerLedgerDao.updateSalesIds(com.billing.config.GroupContext.getGroupId(), farmerId, date, null, conn);
                 }
                 ledgerSettlementService.settleFarmerIfClosed(clientId, farmerId, date, conn);
                 logger.info("recalcFarmerAggregate: no remaining rows for farmerId={}, date={}; kept debit-only summary debit={}",
                         farmerId, date, debit);
                 return;
             }
-            salesTotalSummaryDao.deleteRow(clientId, farmerId, date, conn);
-            FarmerLedger ledgerRow = farmerLedgerDao.findRow(clientId, farmerId, date, conn);
+            salesTotalSummaryDao.deleteRow(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
+            FarmerLedger ledgerRow = farmerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
             if (ledgerRow != null) {
-                farmerLedgerDao.setCreditAmt(clientId, clientUsername, farmerId, farmerName, date, BigDecimal.ZERO, conn);
-                farmerLedgerDao.updateSalesIds(clientId, farmerId, date, null, conn);
-                farmerLedgerDao.deleteRowIfZero(clientId, farmerId, date, conn);
+                farmerLedgerDao.setCreditAmt(com.billing.config.GroupContext.getGroupId(), clientUsername, farmerId, farmerName, date, BigDecimal.ZERO, conn);
+                farmerLedgerDao.updateSalesIds(com.billing.config.GroupContext.getGroupId(), farmerId, date, null, conn);
+                farmerLedgerDao.deleteRowIfZero(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
             }
             ledgerSettlementService.settleFarmerIfClosed(clientId, farmerId, date, conn);
             logger.info("recalcFarmerAggregate: no remaining rows for farmerId={}, date={}; summary removed, ledger cleared", farmerId, date);
@@ -332,22 +332,23 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
 
         total = RoundOffUtil.round(total);
         BigDecimal commission = RoundOffUtil.round(
-                total.multiply(commissionConfigService.getCommissionPercent(clientId).movePointLeft(2)));
+                total.multiply(commissionConfigService.getCommissionPercent(com.billing.config.GroupContext.requireGroupId()).movePointLeft(2)));
         BigDecimal net = RoundOffUtil.round(total.subtract(commission));
 
         BigDecimal debit = currentDebit(clientId, farmerId, date);
         BigDecimal finalAmt = RoundOffUtil.round(net.subtract(debit));
 
-        salesEditDao.reconcileSummary(clientId, clientUsername, farmerId, storedName,
+        salesEditDao.reconcileSummary(com.billing.config.GroupContext.requireGroupId(), clientId, clientUsername, farmerId, storedName,
                 date, total, commission, net, debit, finalAmt, conn);
 
-        FarmerLedger ledgerRow = farmerLedgerDao.findRow(clientId, farmerId, date, conn);
+        FarmerLedger ledgerRow = farmerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
         if (ledgerRow != null) {
-            farmerLedgerDao.setCreditAmt(clientId, clientUsername, farmerId, storedName, date, finalAmt, conn);
+            farmerLedgerDao.setCreditAmt(com.billing.config.GroupContext.getGroupId(), clientUsername, farmerId, storedName, date, finalAmt, conn);
         } else {
             FarmerLedger freshLedger = new FarmerLedger();
             freshLedger.setClientId(clientId);
             freshLedger.setClientUsername(clientUsername);
+            freshLedger.setGroupId(com.billing.config.GroupContext.requireGroupId());
             freshLedger.setFarmerId(farmerId);
             freshLedger.setFarmerName(storedName);
             freshLedger.setSalesDate(date);
@@ -355,7 +356,7 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
             freshLedger.setCreditAmt(finalAmt);
             farmerLedgerDao.insert(freshLedger, conn);
         }
-        farmerLedgerDao.updateSalesIds(clientId, farmerId, date, String.join(",", salesIds), conn);
+        farmerLedgerDao.updateSalesIds(com.billing.config.GroupContext.getGroupId(), farmerId, date, String.join(",", salesIds), conn);
 
         ledgerSettlementService.settleFarmerIfClosed(clientId, farmerId, date, conn);
 
@@ -364,7 +365,7 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
     }
 
     private BigDecimal currentDebit(Long clientId, String farmerId, LocalDate date) {
-        Map<String, Object> summaryRow = salesEditDao.fetchSummary(clientId, farmerId, date);
+        Map<String, Object> summaryRow = salesEditDao.fetchSummary(com.billing.config.GroupContext.requireGroupId(), farmerId, date);
         if (summaryRow != null && summaryRow.get("debitAmt") != null) {
             return RoundOffUtil.round(toBigDecimal(summaryRow.get("debitAmt")));
         }

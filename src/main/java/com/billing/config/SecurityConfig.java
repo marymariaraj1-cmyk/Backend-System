@@ -35,16 +35,11 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/index.html", "/*.js", "/*.css", "/favicon.ico").permitAll()
+                .requestMatchers("/", "/index.html", "/*.js", "/*.css", "/*.ico", "/*.png", "/*.svg",
+                        "/*.webmanifest", "/*.json", "/*.txt", "/assets/**", "/favicon.ico").permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/i18n/**", "/error").permitAll()
-                .requestMatchers("/api/clients/**").hasRole("ADMIN")
-                .requestMatchers("/api/flowers/**", "/api/farmers/**", "/api/buyers/**", "/api/opening-balance/**",
-                        "/api/sales/**", "/api/sales-edit/**", "/api/multi-sales/**",
-                        "/api/farmer-transaction/**", "/api/buyer-transaction/**",
-                        "/api/farmer-account-check/**",
-                        "/api/flower-price-config/**", "/api/flower-price/**", "/api/poc/**",
-                        "/api/client-profile/**",
-                        "/api/cash-book-field-config/**", "/api/daily-cash-book/**").hasRole("CLIENT")
+                .requestMatchers("/api/clients/**", "/api/groups/**").hasRole("ADMIN")
+                .requestMatchers("/api/**").hasRole("USER")
                 .anyRequest().permitAll())
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(new JsonAuthenticationEntryPoint())

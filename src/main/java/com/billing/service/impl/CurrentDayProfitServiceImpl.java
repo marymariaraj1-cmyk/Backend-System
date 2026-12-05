@@ -21,14 +21,14 @@ public class CurrentDayProfitServiceImpl implements CurrentDayProfitService {
     }
 
     @Override
-    public List<Map<String, Object>> getTodaySummary(Long clientId) {
-        logger.info("getTodaySummary: clientId={}", clientId);
-        return currentDayProfitDao.findTodaySummary(clientId);
+    public List<Map<String, Object>> getTodaySummary(Long groupId) {
+        logger.info("getTodaySummary: groupId={}", groupId);
+        return currentDayProfitDao.findTodaySummary(groupId);
     }
 
     @Override
-    public List<Map<String, Object>> getTodaySales(Long clientId, String farmerId) {
-        logger.info("getTodaySales: clientId={}, farmerId={}", clientId, farmerId);
-        return currentDayProfitDao.findTodaySales(clientId, farmerId);
+    public List<Map<String, Object>> getTodaySales(Long groupId, String farmerId) {
+        logger.info("getTodaySales: groupId={}, farmerId={}", groupId, farmerId);
+        return currentDayProfitDao.findTodaySales(groupId, farmerId);
     }
 }

@@ -26,14 +26,14 @@ public class FarmerLedgerReportDaoImpl implements FarmerLedgerReportDao {
     private static final String FIND_BY_DATE_RANGE =
             "SELECT SALES_DATE, CREDIT_AMT, DEBIT_AMT, LEDGER_ACTIVE, OPENING_BALANCE, SALES_IDS " +
             "FROM BLOOMBUDDY_FARMER_LEDGER " +
-            "WHERE CLIENT_ID = ? AND FARMER_ID = ? " +
+            "WHERE GROUP_ID = ? AND FARMER_ID = ? " +
             "AND SALES_DATE BETWEEN ? AND ? " +
             "ORDER BY SALES_DATE ASC, FARMER_LEDGER_ID ASC";
 
     private static final String FIND_ALL =
             "SELECT SALES_DATE, CREDIT_AMT, DEBIT_AMT, LEDGER_ACTIVE, OPENING_BALANCE, SALES_IDS " +
             "FROM BLOOMBUDDY_FARMER_LEDGER " +
-            "WHERE CLIENT_ID = ? AND FARMER_ID = ? " +
+            "WHERE GROUP_ID = ? AND FARMER_ID = ? " +
             "ORDER BY SALES_DATE ASC, FARMER_LEDGER_ID ASC";
 
     private static final String FIND_FARMER_LIST =
@@ -41,24 +41,24 @@ public class FarmerLedgerReportDaoImpl implements FarmerLedgerReportDao {
             "(COALESCE(SUM(CASE WHEN fl.LEDGER_ACTIVE = 'Y' THEN fl.CREDIT_AMT ELSE 0 END), 0) " +
             " - COALESCE(SUM(CASE WHEN fl.LEDGER_ACTIVE = 'Y' THEN fl.DEBIT_AMT ELSE 0 END), 0) " +
             " + COALESCE((SELECT ob.OPENING_BALANCE FROM BLOOMBUDDY_FARMER_OPENING_BALANCE ob " +
-            "             WHERE ob.CLIENT_ID = fl.CLIENT_ID AND ob.FARMER_ID = fl.FARMER_ID " +
+            "             WHERE ob.GROUP_ID = fl.GROUP_ID AND ob.FARMER_ID = fl.FARMER_ID " +
             "               AND EXISTS (SELECT 1 FROM BLOOMBUDDY_FARMER_LEDGER y " +
-            "                           WHERE y.CLIENT_ID = ob.CLIENT_ID AND y.FARMER_ID = ob.FARMER_ID " +
+            "                           WHERE y.GROUP_ID = ob.GROUP_ID AND y.FARMER_ID = ob.FARMER_ID " +
             "                             AND y.SALES_DATE = ob.OPENING_BALANCE_DATE AND y.LEDGER_ACTIVE = 'Y')), 0)) AS OUTSTANDING " +
             "FROM BLOOMBUDDY_FARMER_LEDGER fl " +
-            "WHERE fl.CLIENT_ID = ? " +
+            "WHERE fl.GROUP_ID = ? " +
             "GROUP BY fl.FARMER_ID, fl.FARMER_NAME " +
             "ORDER BY fl.FARMER_NAME ASC";
 
     private static final String FIND_CONFIGURED_OPENING_BALANCE =
             "SELECT OPENING_BALANCE " +
             "FROM BLOOMBUDDY_FARMER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ? AND FARMER_ID = ?";
+            "WHERE GROUP_ID = ? AND FARMER_ID = ?";
 
     private static final String FIND_CONFIGURED_OPENING_BALANCE_DATE =
             "SELECT OPENING_BALANCE_DATE " +
             "FROM BLOOMBUDDY_FARMER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ? AND FARMER_ID = ?";
+            "WHERE GROUP_ID = ? AND FARMER_ID = ?";
 
     private final DataSource dataSource;
 
@@ -67,13 +67,13 @@ public class FarmerLedgerReportDaoImpl implements FarmerLedgerReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findByDateRange(Long clientId, String clientUsername, String farmerId,
+    public List<Map<String, Object>> findByDateRange(Long groupId, String farmerId,
                                                       LocalDate fromDate, LocalDate toDate) {
-        logger.info("findByDateRange: clientId={}, farmerId={}, fromDate={}, toDate={}", clientId, farmerId, fromDate, toDate);
+        logger.info("findByDateRange: groupId={}, farmerId={}, fromDate={}, toDate={}", groupId, farmerId, fromDate, toDate);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_BY_DATE_RANGE)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, farmerId);
             ps.setDate(3, java.sql.Date.valueOf(fromDate));
             ps.setDate(4, java.sql.Date.valueOf(toDate));
@@ -97,12 +97,12 @@ public class FarmerLedgerReportDaoImpl implements FarmerLedgerReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findAll(Long clientId, String clientUsername, String farmerId) {
-        logger.info("findAll: clientId={}, farmerId={}", clientId, farmerId);
+    public List<Map<String, Object>> findAll(Long groupId, String farmerId) {
+        logger.info("findAll: groupId={}, farmerId={}", groupId, farmerId);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_ALL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, farmerId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -124,12 +124,12 @@ public class FarmerLedgerReportDaoImpl implements FarmerLedgerReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findFarmerList(Long clientId) {
-        logger.info("findFarmerList: clientId={}", clientId);
+    public List<Map<String, Object>> findFarmerList(Long groupId) {
+        logger.info("findFarmerList: groupId={}", groupId);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_FARMER_LIST)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -148,11 +148,11 @@ public class FarmerLedgerReportDaoImpl implements FarmerLedgerReportDao {
     }
 
     @Override
-    public BigDecimal findConfiguredOpeningBalance(Long clientId, String farmerId) {
-        logger.info("findConfiguredOpeningBalance: clientId={}, farmerId={}", clientId, farmerId);
+    public BigDecimal findConfiguredOpeningBalance(Long groupId, String farmerId) {
+        logger.info("findConfiguredOpeningBalance: groupId={}, farmerId={}", groupId, farmerId);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_CONFIGURED_OPENING_BALANCE)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, farmerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -167,11 +167,11 @@ public class FarmerLedgerReportDaoImpl implements FarmerLedgerReportDao {
     }
 
     @Override
-    public LocalDate findConfiguredOpeningBalanceDate(Long clientId, String farmerId) {
-        logger.info("findConfiguredOpeningBalanceDate: clientId={}, farmerId={}", clientId, farmerId);
+    public LocalDate findConfiguredOpeningBalanceDate(Long groupId, String farmerId) {
+        logger.info("findConfiguredOpeningBalanceDate: groupId={}, farmerId={}", groupId, farmerId);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_CONFIGURED_OPENING_BALANCE_DATE)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, farmerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {

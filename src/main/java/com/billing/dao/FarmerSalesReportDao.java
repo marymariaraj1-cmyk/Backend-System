@@ -6,11 +6,11 @@ import java.util.Map;
 
 public interface FarmerSalesReportDao {
 
-    List<Map<String, Object>> findSalesByFarmerAndDate(Long clientId, String clientUsername, String farmerId, LocalDate date);
+    List<Map<String, Object>> findSalesByFarmerAndDate(Long groupId, String farmerId, LocalDate date);
 
-    List<Map<String, Object>> findSalesByDateRange(Long clientId, String clientUsername, LocalDate fromDate, LocalDate toDate);
+    List<Map<String, Object>> findSalesByDateRange(Long groupId, LocalDate fromDate, LocalDate toDate);
 
-    List<Map<String, Object>> findTodaySales(Long clientId, String clientUsername);
+    List<Map<String, Object>> findTodaySales(Long groupId);
 
-    List<Map<String, Object>> findSalesByIds(Long clientId, List<Long> salesIds);
+    List<Map<String, Object>> findSalesByIds(Long groupId, List<Long> salesIds);
 }

@@ -37,8 +37,8 @@ public class BuyerLedgerController {
     @GetMapping("/buyer-ledger-list/data")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getBuyerList(
             @RequestParam(required = false, defaultValue = "false") boolean includeExcluded) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        List<Map<String, Object>> all = buyerLedgerReportService.getBuyerList(clientId);
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        List<Map<String, Object>> all = buyerLedgerReportService.getBuyerList(groupId);
         if (includeExcluded) {
             // Buyer ledger report alone shows Cash / UPI payment buyers.
             return ResponseEntity.ok(ApiResponse.success("OK", all));
@@ -60,8 +60,7 @@ public class BuyerLedgerController {
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false, defaultValue = "false") boolean report) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
         try {
             if (report) {
                 if (fromDate == null || fromDate.isBlank() || toDate == null || toDate.isBlank()) {
@@ -73,12 +72,12 @@ public class BuyerLedgerController {
                     return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
                 }
                 List<Map<String, Object>> rows = buyerLedgerReportService.getBuyerLedgerReportDetail(
-                        clientId, clientUsername, buyerId, from, to);
+                        groupId, buyerId, from, to);
                 return ResponseEntity.ok(ApiResponse.success("OK", rows));
             }
             if (fromDate == null || fromDate.isBlank() || toDate == null || toDate.isBlank()) {
                 List<Map<String, Object>> allRows = buyerLedgerReportService.getBuyerLedgerDetailAll(
-                        clientId, clientUsername, buyerId);
+                        groupId, buyerId);
                 return ResponseEntity.ok(ApiResponse.success("OK", allRows));
             }
             LocalDate from = LocalDate.parse(fromDate);
@@ -87,7 +86,7 @@ public class BuyerLedgerController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
             }
             List<Map<String, Object>> rows = buyerLedgerReportService.getBuyerLedgerDetail(
-                    clientId, clientUsername, buyerId, from, to);
+                    groupId, buyerId, from, to);
             return ResponseEntity.ok(ApiResponse.success("OK", rows));
         } catch (Exception e) {
             logger.error("getBuyerLedgerDetail: error", e);
@@ -98,7 +97,7 @@ public class BuyerLedgerController {
     @GetMapping("/buyer-ledger-report/buyers")
     public ResponseEntity<ApiResponse<List<String>>> getBuyerNames() {
         Long clientId = SessionConfig.getCurrentClientId();
-        List<String> allNames = buyerMasterDao.findNamesByClientId(clientId);
+        List<String> allNames = buyerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId());
         List<String> filtered = allNames.stream()
                 .filter(name -> EXCLUDED_BUYER_NAMES.stream()
                         .noneMatch(ex -> name.trim().toLowerCase().contains(ex)))
@@ -108,8 +107,7 @@ public class BuyerLedgerController {
 
     @PostMapping("/buyer-ledger-report/data")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getReportData(@RequestBody Map<String, String> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
         try {
             String buyerName = request.get("buyerName");
             String fromDateStr = request.get("fromDate");
@@ -125,7 +123,7 @@ public class BuyerLedgerController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("To date is required"));
             }
 
-            String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, buyerName.trim());
+            String buyerId = buyerMasterDao.findIdByNameAndGroupId(groupId, buyerName.trim());
             if (buyerId == null) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Buyer not found"));
             }
@@ -137,7 +135,7 @@ public class BuyerLedgerController {
             }
 
             List<Map<String, Object>> report = buyerLedgerReportService.getBuyerLedgerReport(
-                    clientId, clientUsername, buyerId, fromDate, toDate);
+                    groupId, buyerId, fromDate, toDate);
             return ResponseEntity.ok(ApiResponse.success("OK", report));
         } catch (Exception e) {
             logger.error("getReportData: error", e);

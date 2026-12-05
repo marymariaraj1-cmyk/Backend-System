@@ -15,6 +15,9 @@ public class FarmerCommissionConfig {
     @Column(name = "CLIENT_ID", nullable = false)
     private Long clientId;
 
+    @Column(name = "GROUP_ID", nullable = false)
+    private Long groupId;
+
     @Column(name = "CLIENT_USERNAME", nullable = false, length = 100)
     private String clientUsername;
 
@@ -40,6 +43,8 @@ public class FarmerCommissionConfig {
     public void setCommissionConfigId(Long v) { this.commissionConfigId = v; }
     public Long getClientId() { return clientId; }
     public void setClientId(Long v) { this.clientId = v; }
+    public Long getGroupId() { return groupId; }
+    public void setGroupId(Long v) { this.groupId = v; }
     public String getClientUsername() { return clientUsername; }
     public void setClientUsername(String v) { this.clientUsername = v; }
     public BigDecimal getCommissionPercent() { return commissionPercent; }

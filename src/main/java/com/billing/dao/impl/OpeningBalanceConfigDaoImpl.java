@@ -32,96 +32,98 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     private static final String FIND_ALL_FARMERS =
             "SELECT FARMER_ID, FARMER_NAME " +
             "FROM BLOOMBUDDY_FARMER_MASTER " +
-            "WHERE CLIENT_ID = ? " +
+            "WHERE GROUP_ID = ? " +
             "ORDER BY FARMER_NAME ASC";
 
     private static final String FIND_ALL_BUYERS =
             "SELECT BUYER_ID, BUYER_NAME " +
             "FROM BLOOMBUDDY_BUYER_MASTER " +
-            "WHERE CLIENT_ID = ? " +
+            "WHERE GROUP_ID = ? " +
             "ORDER BY BUYER_NAME ASC";
 
     private static final String FIND_FARMER_OB_MAP =
             "SELECT FARMER_ID, OPENING_BALANCE " +
             "FROM BLOOMBUDDY_FARMER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ?";
+            "WHERE GROUP_ID = ?";
 
     private static final String FIND_BUYER_OB_MAP =
             "SELECT BUYER_ID, OPENING_BALANCE " +
             "FROM BLOOMBUDDY_BUYER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ?";
+            "WHERE GROUP_ID = ?";
 
     private static final String FIND_FARMER_OB_DATE_MAP =
             "SELECT FARMER_ID, OPENING_BALANCE_DATE " +
             "FROM BLOOMBUDDY_FARMER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ?";
+            "WHERE GROUP_ID = ?";
 
     private static final String FIND_BUYER_OB_DATE_MAP =
             "SELECT BUYER_ID, OPENING_BALANCE_DATE " +
             "FROM BLOOMBUDDY_BUYER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ?";
+            "WHERE GROUP_ID = ?";
 
     private static final String FIND_FARMER_OB =
             "SELECT OPENING_BALANCE " +
             "FROM BLOOMBUDDY_FARMER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ? AND FARMER_ID = ?";
+            "WHERE GROUP_ID = ? AND FARMER_ID = ?";
 
     private static final String FIND_BUYER_OB =
             "SELECT OPENING_BALANCE " +
             "FROM BLOOMBUDDY_BUYER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ? AND BUYER_ID = ?";
+            "WHERE GROUP_ID = ? AND BUYER_ID = ?";
 
     private static final String FIND_FARMER_OB_DATE =
             "SELECT OPENING_BALANCE_DATE " +
             "FROM BLOOMBUDDY_FARMER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ? AND FARMER_ID = ?";
+            "WHERE GROUP_ID = ? AND FARMER_ID = ?";
 
     private static final String FIND_BUYER_OB_DATE =
             "SELECT OPENING_BALANCE_DATE " +
             "FROM BLOOMBUDDY_BUYER_OPENING_BALANCE " +
-            "WHERE CLIENT_ID = ? AND BUYER_ID = ?";
+            "WHERE GROUP_ID = ? AND BUYER_ID = ?";
 
     private static final String FARMER_LEDGER_SETTLED_CHECK =
             "SELECT 1 FROM BLOOMBUDDY_FARMER_LEDGER n " +
-            "WHERE n.CLIENT_ID = ? AND n.FARMER_ID = ? AND n.LEDGER_ACTIVE = 'N' AND n.SALES_DATE >= ? " +
+            "WHERE n.GROUP_ID = ? AND n.FARMER_ID = ? AND n.LEDGER_ACTIVE = 'N' AND n.SALES_DATE >= ? " +
             "  AND NOT EXISTS (SELECT 1 FROM BLOOMBUDDY_FARMER_LEDGER y " +
-            "                  WHERE y.CLIENT_ID = n.CLIENT_ID AND y.FARMER_ID = n.FARMER_ID " +
+            "                  WHERE y.GROUP_ID = n.GROUP_ID AND y.FARMER_ID = n.FARMER_ID " +
             "                    AND y.LEDGER_ACTIVE = 'Y' AND y.SALES_DATE <= ?) LIMIT 1";
 
     private static final String BUYER_LEDGER_SETTLED_CHECK =
             "SELECT 1 FROM BLOOMBUDDY_BUYER_LEDGER n " +
-            "WHERE n.CLIENT_ID = ? AND n.BUYER_ID = ? AND n.LEDGER_ACTIVE = 'N' AND n.SALES_DATE >= ? " +
+            "WHERE n.GROUP_ID = ? AND n.BUYER_ID = ? AND n.LEDGER_ACTIVE = 'N' AND n.SALES_DATE >= ? " +
             "  AND NOT EXISTS (SELECT 1 FROM BLOOMBUDDY_BUYER_LEDGER y " +
-            "                  WHERE y.CLIENT_ID = n.CLIENT_ID AND y.BUYER_ID = n.BUYER_ID " +
+            "                  WHERE y.GROUP_ID = n.GROUP_ID AND y.BUYER_ID = n.BUYER_ID " +
             "                    AND y.LEDGER_ACTIVE = 'Y' AND y.SALES_DATE <= ?) LIMIT 1";
 
     private static final String UPSERT_FARMER_OB =
-            "INSERT INTO BLOOMBUDDY_FARMER_OPENING_BALANCE (CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, OPENING_BALANCE, OPENING_BALANCE_DATE) "
-                    + "SELECT ?, ?, ?, FARMER_NAME, ?, ? FROM BLOOMBUDDY_FARMER_MASTER WHERE CLIENT_ID = ? AND FARMER_ID = ? "
-                    + "ON DUPLICATE KEY UPDATE FARMER_NAME = VALUES(FARMER_NAME), OPENING_BALANCE = VALUES(OPENING_BALANCE), OPENING_BALANCE_DATE = VALUES(OPENING_BALANCE_DATE)";
+            "INSERT INTO BLOOMBUDDY_FARMER_OPENING_BALANCE (CLIENT_ID, GROUP_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, OPENING_BALANCE, OPENING_BALANCE_DATE) "
+                    + "SELECT ?, ?, ?, ?, FARMER_NAME, ?, ? FROM BLOOMBUDDY_FARMER_MASTER WHERE GROUP_ID = ? AND FARMER_ID = ? "
+                    + "ON DUPLICATE KEY UPDATE CLIENT_ID = VALUES(CLIENT_ID), CLIENT_USERNAME = VALUES(CLIENT_USERNAME), FARMER_NAME = VALUES(FARMER_NAME), "
+                    + "OPENING_BALANCE = VALUES(OPENING_BALANCE), OPENING_BALANCE_DATE = VALUES(OPENING_BALANCE_DATE)";
 
     private static final String UPSERT_BUYER_OB =
-            "INSERT INTO BLOOMBUDDY_BUYER_OPENING_BALANCE (CLIENT_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, OPENING_BALANCE, OPENING_BALANCE_DATE) "
-                    + "SELECT ?, ?, ?, BUYER_NAME, ?, ? FROM BLOOMBUDDY_BUYER_MASTER WHERE CLIENT_ID = ? AND BUYER_ID = ? "
-                    + "ON DUPLICATE KEY UPDATE BUYER_NAME = VALUES(BUYER_NAME), OPENING_BALANCE = VALUES(OPENING_BALANCE), OPENING_BALANCE_DATE = VALUES(OPENING_BALANCE_DATE)";
+            "INSERT INTO BLOOMBUDDY_BUYER_OPENING_BALANCE (CLIENT_ID, GROUP_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, OPENING_BALANCE, OPENING_BALANCE_DATE) "
+                    + "SELECT ?, ?, ?, ?, BUYER_NAME, ?, ? FROM BLOOMBUDDY_BUYER_MASTER WHERE GROUP_ID = ? AND BUYER_ID = ? "
+                    + "ON DUPLICATE KEY UPDATE CLIENT_ID = VALUES(CLIENT_ID), CLIENT_USERNAME = VALUES(CLIENT_USERNAME), BUYER_NAME = VALUES(BUYER_NAME), "
+                    + "OPENING_BALANCE = VALUES(OPENING_BALANCE), OPENING_BALANCE_DATE = VALUES(OPENING_BALANCE_DATE)";
 
     private static final String CLEAR_FARMER_OB =
             "UPDATE BLOOMBUDDY_FARMER_OPENING_BALANCE " +
             "SET OPENING_BALANCE = 0, OPENING_BALANCE_DATE = NULL " +
-            "WHERE CLIENT_ID = ? AND FARMER_ID = ?";
+            "WHERE GROUP_ID = ? AND FARMER_ID = ?";
 
     private static final String CLEAR_BUYER_OB =
             "UPDATE BLOOMBUDDY_BUYER_OPENING_BALANCE " +
             "SET OPENING_BALANCE = 0, OPENING_BALANCE_DATE = NULL " +
-            "WHERE CLIENT_ID = ? AND BUYER_ID = ?";
+            "WHERE GROUP_ID = ? AND BUYER_ID = ?";
 
     @Override
-    public List<Map<String, Object>> findAllFarmers(Long clientId) {
-        logger.info("findAllFarmers: clientId={}", clientId);
+    public List<Map<String, Object>> findAllFarmers(Long groupId) {
+        logger.info("findAllFarmers: groupId={}", groupId);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_ALL_FARMERS)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -138,12 +140,12 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public List<Map<String, Object>> findAllBuyers(Long clientId) {
-        logger.info("findAllBuyers: clientId={}", clientId);
+    public List<Map<String, Object>> findAllBuyers(Long groupId) {
+        logger.info("findAllBuyers: groupId={}", groupId);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_ALL_BUYERS)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -160,12 +162,12 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public Map<String, BigDecimal> findFarmerOpeningBalances(Long clientId) {
-        logger.info("findFarmerOpeningBalances: clientId={}", clientId);
+    public Map<String, BigDecimal> findFarmerOpeningBalances(Long groupId) {
+        logger.info("findFarmerOpeningBalances: groupId={}", groupId);
         Map<String, BigDecimal> result = new HashMap<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_FARMER_OB_MAP)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.put(rs.getString("FARMER_ID"), rs.getBigDecimal("OPENING_BALANCE"));
@@ -179,12 +181,12 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public Map<String, BigDecimal> findBuyerOpeningBalances(Long clientId) {
-        logger.info("findBuyerOpeningBalances: clientId={}", clientId);
+    public Map<String, BigDecimal> findBuyerOpeningBalances(Long groupId) {
+        logger.info("findBuyerOpeningBalances: groupId={}", groupId);
         Map<String, BigDecimal> result = new HashMap<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_BUYER_OB_MAP)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.put(rs.getString("BUYER_ID"), rs.getBigDecimal("OPENING_BALANCE"));
@@ -198,12 +200,12 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public Map<String, LocalDate> findFarmerOpeningBalanceDates(Long clientId) {
-        logger.info("findFarmerOpeningBalanceDates: clientId={}", clientId);
+    public Map<String, LocalDate> findFarmerOpeningBalanceDates(Long groupId) {
+        logger.info("findFarmerOpeningBalanceDates: groupId={}", groupId);
         Map<String, LocalDate> result = new HashMap<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_FARMER_OB_DATE_MAP)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     java.sql.Date date = rs.getDate("OPENING_BALANCE_DATE");
@@ -218,12 +220,12 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public Map<String, LocalDate> findBuyerOpeningBalanceDates(Long clientId) {
-        logger.info("findBuyerOpeningBalanceDates: clientId={}", clientId);
+    public Map<String, LocalDate> findBuyerOpeningBalanceDates(Long groupId) {
+        logger.info("findBuyerOpeningBalanceDates: groupId={}", groupId);
         Map<String, LocalDate> result = new HashMap<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_BUYER_OB_DATE_MAP)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     java.sql.Date date = rs.getDate("OPENING_BALANCE_DATE");
@@ -238,11 +240,11 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public BigDecimal findFarmerOpeningBalance(Long clientId, String farmerId) {
-        logger.info("findFarmerOpeningBalance: clientId={}, farmerId={}", clientId, farmerId);
+    public BigDecimal findFarmerOpeningBalance(Long groupId, String farmerId) {
+        logger.info("findFarmerOpeningBalance: groupId={}, farmerId={}", groupId, farmerId);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_FARMER_OB)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, farmerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -257,11 +259,11 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public BigDecimal findBuyerOpeningBalance(Long clientId, String buyerId) {
-        logger.info("findBuyerOpeningBalance: clientId={}, buyerId={}", clientId, buyerId);
+    public BigDecimal findBuyerOpeningBalance(Long groupId, String buyerId) {
+        logger.info("findBuyerOpeningBalance: groupId={}, buyerId={}", groupId, buyerId);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_BUYER_OB)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, buyerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -276,11 +278,11 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public LocalDate findFarmerOpeningBalanceDate(Long clientId, String farmerId) {
-        logger.info("findFarmerOpeningBalanceDate: clientId={}, farmerId={}", clientId, farmerId);
+    public LocalDate findFarmerOpeningBalanceDate(Long groupId, String farmerId) {
+        logger.info("findFarmerOpeningBalanceDate: groupId={}, farmerId={}", groupId, farmerId);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_FARMER_OB_DATE)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, farmerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -296,11 +298,11 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public LocalDate findBuyerOpeningBalanceDate(Long clientId, String buyerId) {
-        logger.info("findBuyerOpeningBalanceDate: clientId={}, buyerId={}", clientId, buyerId);
+    public LocalDate findBuyerOpeningBalanceDate(Long groupId, String buyerId) {
+        logger.info("findBuyerOpeningBalanceDate: groupId={}, buyerId={}", groupId, buyerId);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_BUYER_OB_DATE)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, buyerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -316,30 +318,30 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public BigDecimal findFarmerOpeningBalance(Long clientId, String farmerId, Connection conn) {
-        return queryOpeningBalance(conn, FIND_FARMER_OB, clientId, farmerId);
+    public BigDecimal findFarmerOpeningBalance(Long groupId, String farmerId, Connection conn) {
+        return queryOpeningBalance(conn, FIND_FARMER_OB, groupId, farmerId);
     }
 
     @Override
-    public BigDecimal findBuyerOpeningBalance(Long clientId, String buyerId, Connection conn) {
-        return queryOpeningBalance(conn, FIND_BUYER_OB, clientId, buyerId);
+    public BigDecimal findBuyerOpeningBalance(Long groupId, String buyerId, Connection conn) {
+        return queryOpeningBalance(conn, FIND_BUYER_OB, groupId, buyerId);
     }
 
     @Override
-    public LocalDate findFarmerOpeningBalanceDate(Long clientId, String farmerId, Connection conn) {
-        return queryOpeningBalanceDate(conn, FIND_FARMER_OB_DATE, clientId, farmerId);
+    public LocalDate findFarmerOpeningBalanceDate(Long groupId, String farmerId, Connection conn) {
+        return queryOpeningBalanceDate(conn, FIND_FARMER_OB_DATE, groupId, farmerId);
     }
 
     @Override
-    public LocalDate findBuyerOpeningBalanceDate(Long clientId, String buyerId, Connection conn) {
-        return queryOpeningBalanceDate(conn, FIND_BUYER_OB_DATE, clientId, buyerId);
+    public LocalDate findBuyerOpeningBalanceDate(Long groupId, String buyerId, Connection conn) {
+        return queryOpeningBalanceDate(conn, FIND_BUYER_OB_DATE, groupId, buyerId);
     }
 
     @Override
-    public boolean isFarmerLedgerSettled(Long clientId, String farmerId, LocalDate date) {
-        logger.info("isFarmerLedgerSettled: clientId={}, farmerId={}, date={}", clientId, farmerId, date);
+    public boolean isFarmerLedgerSettled(Long groupId, String farmerId, LocalDate date) {
+        logger.info("isFarmerLedgerSettled: groupId={}, farmerId={}, date={}", groupId, farmerId, date);
         try (Connection conn = dataSource.getConnection()) {
-            return isLedgerRowSettled(conn, FARMER_LEDGER_SETTLED_CHECK, clientId, farmerId, date);
+            return isLedgerRowSettled(conn, FARMER_LEDGER_SETTLED_CHECK, groupId, farmerId, date);
         } catch (SQLException e) {
             logger.error("isFarmerLedgerSettled: SQL exception", e);
             throw new RuntimeException("Failed to check settled ledger period", e);
@@ -347,10 +349,10 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public boolean isBuyerLedgerSettled(Long clientId, String buyerId, LocalDate date) {
-        logger.info("isBuyerLedgerSettled: clientId={}, buyerId={}, date={}", clientId, buyerId, date);
+    public boolean isBuyerLedgerSettled(Long groupId, String buyerId, LocalDate date) {
+        logger.info("isBuyerLedgerSettled: groupId={}, buyerId={}, date={}", groupId, buyerId, date);
         try (Connection conn = dataSource.getConnection()) {
-            return isLedgerRowSettled(conn, BUYER_LEDGER_SETTLED_CHECK, clientId, buyerId, date);
+            return isLedgerRowSettled(conn, BUYER_LEDGER_SETTLED_CHECK, groupId, buyerId, date);
         } catch (SQLException e) {
             logger.error("isBuyerLedgerSettled: SQL exception", e);
             throw new RuntimeException("Failed to check settled ledger period", e);
@@ -358,29 +360,23 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public boolean isFarmerLedgerSettled(Connection conn, Long clientId, String farmerId, LocalDate date) {
-        logger.info("isFarmerLedgerSettled(conn): clientId={}, farmerId={}, date={}", clientId, farmerId, date);
-        return isLedgerRowSettled(conn, FARMER_LEDGER_SETTLED_CHECK, clientId, farmerId, date);
+    public boolean isFarmerLedgerSettled(Connection conn, Long groupId, String farmerId, LocalDate date) {
+        logger.info("isFarmerLedgerSettled(conn): groupId={}, farmerId={}, date={}", groupId, farmerId, date);
+        return isLedgerRowSettled(conn, FARMER_LEDGER_SETTLED_CHECK, groupId, farmerId, date);
     }
 
     @Override
-    public boolean isBuyerLedgerSettled(Connection conn, Long clientId, String buyerId, LocalDate date) {
-        logger.info("isBuyerLedgerSettled(conn): clientId={}, buyerId={}, date={}", clientId, buyerId, date);
-        return isLedgerRowSettled(conn, BUYER_LEDGER_SETTLED_CHECK, clientId, buyerId, date);
+    public boolean isBuyerLedgerSettled(Connection conn, Long groupId, String buyerId, LocalDate date) {
+        logger.info("isBuyerLedgerSettled(conn): groupId={}, buyerId={}, date={}", groupId, buyerId, date);
+        return isLedgerRowSettled(conn, BUYER_LEDGER_SETTLED_CHECK, groupId, buyerId, date);
     }
 
     @Override
-    public void upsertFarmerOpeningBalance(Long clientId, String clientUsername, String farmerId, BigDecimal openingBalance, LocalDate openingBalanceDate) {
-        logger.info("upsertFarmerOpeningBalance: clientId={}, farmerId={}, openingBalance={}, openingBalanceDate={}", clientId, farmerId, openingBalance, openingBalanceDate);
+    public void upsertFarmerOpeningBalance(Long groupId, Long clientId, String clientUsername, String farmerId, BigDecimal openingBalance, LocalDate openingBalanceDate) {
+        logger.info("upsertFarmerOpeningBalance: groupId={}, clientId={}, farmerId={}, openingBalance={}, openingBalanceDate={}", groupId, clientId, farmerId, openingBalance, openingBalanceDate);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(UPSERT_FARMER_OB)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setString(3, farmerId);
-            ps.setBigDecimal(4, openingBalance);
-            ps.setDate(5, toSqlDate(openingBalanceDate));
-            ps.setLong(6, clientId);
-            ps.setString(7, farmerId);
+            setUpsertParams(ps, groupId, clientId, clientUsername, farmerId, openingBalance, openingBalanceDate);
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("upsertFarmerOpeningBalance: SQL exception", e);
@@ -389,17 +385,11 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public void upsertBuyerOpeningBalance(Long clientId, String clientUsername, String buyerId, BigDecimal openingBalance, LocalDate openingBalanceDate) {
-        logger.info("upsertBuyerOpeningBalance: clientId={}, buyerId={}, openingBalance={}, openingBalanceDate={}", clientId, buyerId, openingBalance, openingBalanceDate);
+    public void upsertBuyerOpeningBalance(Long groupId, Long clientId, String clientUsername, String buyerId, BigDecimal openingBalance, LocalDate openingBalanceDate) {
+        logger.info("upsertBuyerOpeningBalance: groupId={}, clientId={}, buyerId={}, openingBalance={}, openingBalanceDate={}", groupId, clientId, buyerId, openingBalance, openingBalanceDate);
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(UPSERT_BUYER_OB)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setString(3, buyerId);
-            ps.setBigDecimal(4, openingBalance);
-            ps.setDate(5, toSqlDate(openingBalanceDate));
-            ps.setLong(6, clientId);
-            ps.setString(7, buyerId);
+            setUpsertParams(ps, groupId, clientId, clientUsername, buyerId, openingBalance, openingBalanceDate);
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("upsertBuyerOpeningBalance: SQL exception", e);
@@ -408,17 +398,11 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public void upsertFarmerOpeningBalance(Connection conn, Long clientId, String clientUsername, String farmerId,
+    public void upsertFarmerOpeningBalance(Connection conn, Long groupId, Long clientId, String clientUsername, String farmerId,
                                            BigDecimal openingBalance, LocalDate openingBalanceDate) {
-        logger.info("upsertFarmerOpeningBalance(conn): clientId={}, farmerId={}, openingBalance={}, openingBalanceDate={}", clientId, farmerId, openingBalance, openingBalanceDate);
+        logger.info("upsertFarmerOpeningBalance(conn): groupId={}, clientId={}, farmerId={}, openingBalance={}, openingBalanceDate={}", groupId, clientId, farmerId, openingBalance, openingBalanceDate);
         try (PreparedStatement ps = conn.prepareStatement(UPSERT_FARMER_OB)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setString(3, farmerId);
-            ps.setBigDecimal(4, openingBalance);
-            ps.setDate(5, toSqlDate(openingBalanceDate));
-            ps.setLong(6, clientId);
-            ps.setString(7, farmerId);
+            setUpsertParams(ps, groupId, clientId, clientUsername, farmerId, openingBalance, openingBalanceDate);
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("upsertFarmerOpeningBalance(conn): SQL exception", e);
@@ -427,17 +411,11 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public void upsertBuyerOpeningBalance(Connection conn, Long clientId, String clientUsername, String buyerId,
+    public void upsertBuyerOpeningBalance(Connection conn, Long groupId, Long clientId, String clientUsername, String buyerId,
                                           BigDecimal openingBalance, LocalDate openingBalanceDate) {
-        logger.info("upsertBuyerOpeningBalance(conn): clientId={}, buyerId={}, openingBalance={}, openingBalanceDate={}", clientId, buyerId, openingBalance, openingBalanceDate);
+        logger.info("upsertBuyerOpeningBalance(conn): groupId={}, clientId={}, buyerId={}, openingBalance={}, openingBalanceDate={}", groupId, clientId, buyerId, openingBalance, openingBalanceDate);
         try (PreparedStatement ps = conn.prepareStatement(UPSERT_BUYER_OB)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setString(3, buyerId);
-            ps.setBigDecimal(4, openingBalance);
-            ps.setDate(5, toSqlDate(openingBalanceDate));
-            ps.setLong(6, clientId);
-            ps.setString(7, buyerId);
+            setUpsertParams(ps, groupId, clientId, clientUsername, buyerId, openingBalance, openingBalanceDate);
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("upsertBuyerOpeningBalance(conn): SQL exception", e);
@@ -446,10 +424,10 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public void clearFarmerOpeningBalance(Long clientId, String farmerId, Connection conn) {
-        logger.info("clearFarmerOpeningBalance: clientId={}, farmerId={}", clientId, farmerId);
+    public void clearFarmerOpeningBalance(Long groupId, String farmerId, Connection conn) {
+        logger.info("clearFarmerOpeningBalance: groupId={}, farmerId={}", groupId, farmerId);
         try (PreparedStatement ps = conn.prepareStatement(CLEAR_FARMER_OB)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, farmerId);
             int updated = ps.executeUpdate();
             logger.info("clearFarmerOpeningBalance: updated rows={}", updated);
@@ -460,10 +438,10 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
     }
 
     @Override
-    public void clearBuyerOpeningBalance(Long clientId, String buyerId, Connection conn) {
-        logger.info("clearBuyerOpeningBalance: clientId={}, buyerId={}", clientId, buyerId);
+    public void clearBuyerOpeningBalance(Long groupId, String buyerId, Connection conn) {
+        logger.info("clearBuyerOpeningBalance: groupId={}, buyerId={}", groupId, buyerId);
         try (PreparedStatement ps = conn.prepareStatement(CLEAR_BUYER_OB)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, buyerId);
             int updated = ps.executeUpdate();
             logger.info("clearBuyerOpeningBalance: updated rows={}", updated);
@@ -473,9 +451,21 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
         }
     }
 
-    private boolean isLedgerRowSettled(Connection conn, String sql, Long clientId, String entityId, LocalDate date) {
+    private void setUpsertParams(PreparedStatement ps, Long groupId, Long clientId, String clientUsername,
+                                 String entityId, BigDecimal openingBalance, LocalDate openingBalanceDate) throws SQLException {
+        ps.setLong(1, clientId);
+        ps.setLong(2, groupId);
+        ps.setString(3, clientUsername);
+        ps.setString(4, entityId);
+        ps.setBigDecimal(5, openingBalance);
+        ps.setDate(6, toSqlDate(openingBalanceDate));
+        ps.setLong(7, groupId);
+        ps.setString(8, entityId);
+    }
+
+    private boolean isLedgerRowSettled(Connection conn, String sql, Long groupId, String entityId, LocalDate date) {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, entityId);
             ps.setDate(3, java.sql.Date.valueOf(date));
             ps.setDate(4, java.sql.Date.valueOf(date));
@@ -488,9 +478,9 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
         }
     }
 
-    private BigDecimal queryOpeningBalance(Connection conn, String sql, Long clientId, String entityId) {
+    private BigDecimal queryOpeningBalance(Connection conn, String sql, Long groupId, String entityId) {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, entityId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -504,9 +494,9 @@ public class OpeningBalanceConfigDaoImpl implements OpeningBalanceConfigDao {
         return null;
     }
 
-    private LocalDate queryOpeningBalanceDate(Connection conn, String sql, Long clientId, String entityId) {
+    private LocalDate queryOpeningBalanceDate(Connection conn, String sql, Long groupId, String entityId) {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, entityId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {

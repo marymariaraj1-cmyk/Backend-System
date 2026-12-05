@@ -11,5 +11,5 @@ public interface SalesDao {
 
     Sales updateSales(Sales sales);
 
-    List<Sales> findByFarmerAndDate(Long clientId, String farmerName, java.time.LocalDate salesDate, int limit);
+    List<Sales> findByFarmerAndDate(Long groupId, String farmerName, java.time.LocalDate salesDate, int limit);
 }

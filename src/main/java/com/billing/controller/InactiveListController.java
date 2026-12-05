@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.InactiveListService;
 import org.slf4j.Logger;
@@ -27,9 +27,9 @@ public class InactiveListController {
 
     @GetMapping("/farmers")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getInactiveFarmers() {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         try {
-            List<Map<String, Object>> rows = inactiveListService.getInactiveFarmers(clientId);
+            List<Map<String, Object>> rows = inactiveListService.getInactiveFarmers(groupId);
             return ResponseEntity.ok(ApiResponse.success("OK", rows));
         } catch (Exception e) {
             logger.error("getInactiveFarmers: error", e);
@@ -39,9 +39,9 @@ public class InactiveListController {
 
     @GetMapping("/buyers")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getInactiveBuyers() {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         try {
-            List<Map<String, Object>> rows = inactiveListService.getInactiveBuyers(clientId);
+            List<Map<String, Object>> rows = inactiveListService.getInactiveBuyers(groupId);
             return ResponseEntity.ok(ApiResponse.success("OK", rows));
         } catch (Exception e) {
             logger.error("getInactiveBuyers: error", e);

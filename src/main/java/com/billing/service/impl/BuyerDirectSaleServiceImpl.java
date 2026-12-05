@@ -90,14 +90,14 @@ public class BuyerDirectSaleServiceImpl implements BuyerDirectSaleService {
             throw new IllegalArgumentException("At least one sales row is required");
         }
 
-        String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, buyerName.trim());
+        String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), buyerName.trim());
         if (buyerId == null) {
             throw new IllegalArgumentException("Buyer '" + buyerName + "' not found in Buyer Master. Please add it there first.");
         }
 
         LocalDate date = SalesUtil.parseDate(request.getSalesDate());
 
-        List<String> validFlowers = flowerMasterDao.findNamesByClientId(clientId);
+        List<String> validFlowers = flowerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId());
         Set<String> flowerSet = validFlowers.stream()
                 .map(String::trim).map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
@@ -117,7 +117,7 @@ public class BuyerDirectSaleServiceImpl implements BuyerDirectSaleService {
                 throw new IllegalArgumentException("Amount must be greater than zero");
             }
 
-            String flowerId = flowerMasterDao.findIdByNameAndClientId(clientId, line.getFlowerType().trim());
+            String flowerId = flowerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), line.getFlowerType().trim());
 
             BigDecimal weight = BigDecimal.ZERO;
             BigDecimal rate = BigDecimal.ZERO;
@@ -132,6 +132,7 @@ public class BuyerDirectSaleServiceImpl implements BuyerDirectSaleService {
             Sales sales = new Sales();
             sales.setClientId(clientId);
             sales.setClientUsername(clientUsername);
+            sales.setGroupId(com.billing.config.GroupContext.requireGroupId());
             sales.setFarmerId(null);
             sales.setFarmerName(SalesRecordType.BUYER_DIRECT_SALE_MARKER);
             sales.setSalesDate(date);
@@ -152,7 +153,7 @@ public class BuyerDirectSaleServiceImpl implements BuyerDirectSaleService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, conn);
+            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, com.billing.config.GroupContext.getGroupId(), conn);
             String saleSlotId = clientUsername + "Slot" + slotNo;
             for (Sales sales : entities) {
                 sales.setSaleSlotId(saleSlotId);
@@ -167,6 +168,7 @@ public class BuyerDirectSaleServiceImpl implements BuyerDirectSaleService {
                 BuyerLedger buyerLedger = new BuyerLedger();
                 buyerLedger.setClientId(clientId);
                 buyerLedger.setClientUsername(clientUsername);
+                buyerLedger.setGroupId(com.billing.config.GroupContext.requireGroupId());
                 buyerLedger.setBuyerId(buyerId);
                 buyerLedger.setBuyerName(sales.getCustName());
                 buyerLedger.setSalesDate(date);

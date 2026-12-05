@@ -16,6 +16,9 @@ public class FlowerMaster {
     @Column(name = "CLIENT_USERNAME", nullable = false, length = 50)
     private String clientUsername;
 
+    @Column(name = "GROUP_ID", nullable = false)
+    private Long groupId;
+
     @Column(name = "FLOWER_NAME", nullable = false, length = 100)
     private String flowerName;
 
@@ -44,6 +47,14 @@ public class FlowerMaster {
 
     public void setClientUsername(String clientUsername) {
         this.clientUsername = clientUsername;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
     }
 
     public String getFlowerName() {

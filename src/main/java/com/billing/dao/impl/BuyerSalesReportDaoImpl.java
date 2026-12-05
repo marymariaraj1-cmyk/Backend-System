@@ -28,13 +28,13 @@ public class BuyerSalesReportDaoImpl implements BuyerSalesReportDao {
     private static final String SELECT_BY_BUYER_DATE_SQL =
             "SELECT SALES_ID, BUYER_ID, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, CUST_NAME, FARMER_NAME " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND CLIENT_USERNAME = ? AND BUYER_ID = ? AND SALES_DATE = ? " +
+            "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? " +
             "ORDER BY SALES_ID ASC";
 
     private static final String SELECT_BUYER_SUMMARY_SQL =
             "SELECT BUYER_ID, CUST_NAME, SUM(TOTAL_WEIGHT) AS TOTAL_WEIGHT, SUM(PRICE) AS TOTAL_AMOUNT " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND CLIENT_USERNAME = ? AND BUYER_ID IS NOT NULL " +
+            "WHERE GROUP_ID = ? AND BUYER_ID IS NOT NULL " +
             "AND SALES_DATE BETWEEN ? AND ? " +
             "GROUP BY BUYER_ID, CUST_NAME " +
             "ORDER BY CUST_NAME ASC";
@@ -42,13 +42,13 @@ public class BuyerSalesReportDaoImpl implements BuyerSalesReportDao {
     private static final String SELECT_DISCOUNT_SQL =
             "SELECT BUYER_ID, SUM(DIS_AMT) AS DISCOUNT " +
             "FROM BLOOMBUDDY_BUYER_LEDGER " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE BETWEEN ? AND ? " +
+            "WHERE GROUP_ID = ? AND SALES_DATE BETWEEN ? AND ? " +
             "GROUP BY BUYER_ID";
 
     private static final String SELECT_DETAIL_SQL =
             "SELECT SALES_ID, BUYER_ID, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, CUST_NAME, FARMER_NAME " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND CLIENT_USERNAME = ? AND BUYER_ID IS NOT NULL " +
+            "WHERE GROUP_ID = ? AND BUYER_ID IS NOT NULL " +
             "AND SALES_DATE BETWEEN ? AND ? " +
             "ORDER BY SALES_DATE ASC";
 
@@ -59,15 +59,14 @@ public class BuyerSalesReportDaoImpl implements BuyerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findSalesByBuyerAndDate(Long clientId, String clientUsername, String buyerId, LocalDate date) {
-        logger.info("findSalesByBuyerAndDate: clientId={}, buyerId={}, date={}", clientId, buyerId, date);
+    public List<Map<String, Object>> findSalesByBuyerAndDate(Long groupId, String buyerId, LocalDate date) {
+        logger.info("findSalesByBuyerAndDate: groupId={}, buyerId={}, date={}", groupId, buyerId, date);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_BY_BUYER_DATE_SQL)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setString(3, buyerId);
-            ps.setDate(4, java.sql.Date.valueOf(date));
+            ps.setLong(1, groupId);
+            ps.setString(2, buyerId);
+            ps.setDate(3, java.sql.Date.valueOf(date));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     rows.add(mapSalesRow(rs));
@@ -81,15 +80,14 @@ public class BuyerSalesReportDaoImpl implements BuyerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findBuyerSummaryByDateRange(Long clientId, String clientUsername, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findBuyerSummaryByDateRange: clientId={}, fromDate={}, toDate={}", clientId, fromDate, toDate);
+    public List<Map<String, Object>> findBuyerSummaryByDateRange(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findBuyerSummaryByDateRange: groupId={}, fromDate={}, toDate={}", groupId, fromDate, toDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_BUYER_SUMMARY_SQL)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setDate(3, java.sql.Date.valueOf(fromDate));
-            ps.setDate(4, java.sql.Date.valueOf(toDate));
+            ps.setLong(1, groupId);
+            ps.setDate(2, java.sql.Date.valueOf(fromDate));
+            ps.setDate(3, java.sql.Date.valueOf(toDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -109,12 +107,12 @@ public class BuyerSalesReportDaoImpl implements BuyerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findDiscountByDateRange(Long clientId, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findDiscountByDateRange: clientId={}, fromDate={}, toDate={}", clientId, fromDate, toDate);
+    public List<Map<String, Object>> findDiscountByDateRange(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findDiscountByDateRange: groupId={}, fromDate={}, toDate={}", groupId, fromDate, toDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_DISCOUNT_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(fromDate));
             ps.setDate(3, java.sql.Date.valueOf(toDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -133,15 +131,14 @@ public class BuyerSalesReportDaoImpl implements BuyerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findSalesDetailByDateRange(Long clientId, String clientUsername, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findSalesDetailByDateRange: clientId={}, fromDate={}, toDate={}", clientId, fromDate, toDate);
+    public List<Map<String, Object>> findSalesDetailByDateRange(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findSalesDetailByDateRange: groupId={}, fromDate={}, toDate={}", groupId, fromDate, toDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_DETAIL_SQL)) {
-            ps.setLong(1, clientId);
-            ps.setString(2, clientUsername);
-            ps.setDate(3, java.sql.Date.valueOf(fromDate));
-            ps.setDate(4, java.sql.Date.valueOf(toDate));
+            ps.setLong(1, groupId);
+            ps.setDate(2, java.sql.Date.valueOf(fromDate));
+            ps.setDate(3, java.sql.Date.valueOf(toDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     rows.add(mapSalesRow(rs));
@@ -170,18 +167,18 @@ public class BuyerSalesReportDaoImpl implements BuyerSalesReportDao {
     }
 
     @Override
-    public List<Map<String, Object>> findSalesByIds(Long clientId, List<Long> salesIds) {
-        logger.info("findSalesByIds: clientId={}, ids={}", clientId, salesIds.size());
+    public List<Map<String, Object>> findSalesByIds(Long groupId, List<Long> salesIds) {
+        logger.info("findSalesByIds: groupId={}, ids={}", groupId, salesIds.size());
         if (salesIds == null || salesIds.isEmpty()) {
             return new ArrayList<>();
         }
         String placeholders = salesIds.stream().map(id -> "?").reduce((a, b) -> a + "," + b).orElse("");
         String sql = "SELECT SALES_ID, BUYER_ID, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, CUST_NAME, FARMER_NAME "
-                + "FROM BLOOMBUDDY_SALES WHERE CLIENT_ID = ? AND SALES_ID IN (" + placeholders + ") ORDER BY SALES_ID ASC";
+                + "FROM BLOOMBUDDY_SALES WHERE GROUP_ID = ? AND SALES_ID IN (" + placeholders + ") ORDER BY SALES_ID ASC";
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             for (int i = 0; i < salesIds.size(); i++) {
                 ps.setLong(i + 2, salesIds.get(i));
             }

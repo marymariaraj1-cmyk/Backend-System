@@ -5,7 +5,7 @@ import java.util.Map;
 
 public interface InactiveListService {
 
-    List<Map<String, Object>> getInactiveFarmers(Long clientId);
+    List<Map<String, Object>> getInactiveFarmers(Long groupId);
 
-    List<Map<String, Object>> getInactiveBuyers(Long clientId);
+    List<Map<String, Object>> getInactiveBuyers(Long groupId);
 }

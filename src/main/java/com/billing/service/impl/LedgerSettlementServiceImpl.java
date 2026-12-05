@@ -39,66 +39,69 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
 
     @Override
     public void settleFarmerIfClosed(Long clientId, String farmerId, LocalDate writtenDate, Connection conn) {
-        List<FarmerLedger> rows = farmerLedgerDao.findAll(clientId, farmerId, conn);
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        List<FarmerLedger> rows = farmerLedgerDao.findAll(groupId, farmerId, conn);
         if (rows.isEmpty()) {
             return;
         }
-        BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(clientId, farmerId, conn);
-        LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(clientId, farmerId, conn);
+        BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(groupId, farmerId, conn);
+        LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(groupId, farmerId, conn);
         SettleResult result = findLatestFarmerZeroDate(rows, writtenDate, obValue, obDate);
         if (result.zeroDate != null) {
-            farmerLedgerDao.deactivateLedgerRows(clientId, farmerId, result.zeroDate, conn);
-            farmerLedgerDao.mergeDeactivatedRows(clientId, farmerId, result.zeroDate, conn);
-            stampFarmerOpenings(clientId, farmerId, result, conn);
-            openingBalanceConfigDao.clearFarmerOpeningBalance(clientId, farmerId, conn);
+            farmerLedgerDao.deactivateLedgerRows(groupId, farmerId, result.zeroDate, conn);
+            farmerLedgerDao.mergeDeactivatedRows(groupId, farmerId, result.zeroDate, conn);
+            stampFarmerOpenings(groupId, farmerId, result, conn);
+            openingBalanceConfigDao.clearFarmerOpeningBalance(groupId, farmerId, conn);
         }
     }
 
     @Override
     public void inactivateFarmerLedger(Long clientId, String farmerId, LocalDate writtenDate, Connection conn) {
-        List<FarmerLedger> rows = farmerLedgerDao.findAll(clientId, farmerId, conn);
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        List<FarmerLedger> rows = farmerLedgerDao.findAll(groupId, farmerId, conn);
         if (rows.isEmpty()) {
             return;
         }
-        BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(clientId, farmerId, conn);
-        LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(clientId, farmerId, conn);
+        BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(groupId, farmerId, conn);
+        LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(groupId, farmerId, conn);
         SettleResult result = findLatestFarmerZeroDate(rows, writtenDate, obValue, obDate);
         LocalDate inactivationDate = writtenDate.minusDays(1);
-        farmerLedgerDao.deactivateLedgerRows(clientId, farmerId, inactivationDate, conn);
-        farmerLedgerDao.mergeDeactivatedRows(clientId, farmerId, inactivationDate, conn);
-        stampFarmerOpenings(clientId, farmerId, result, conn);
-        openingBalanceConfigDao.clearFarmerOpeningBalance(clientId, farmerId, conn);
+        farmerLedgerDao.deactivateLedgerRows(groupId, farmerId, inactivationDate, conn);
+        farmerLedgerDao.mergeDeactivatedRows(groupId, farmerId, inactivationDate, conn);
+        stampFarmerOpenings(groupId, farmerId, result, conn);
+        openingBalanceConfigDao.clearFarmerOpeningBalance(groupId, farmerId, conn);
     }
 
     @Override
     public void settleBuyerIfClosed(Long clientId, String buyerId, LocalDate writtenDate, Connection conn) {
-        List<BuyerLedger> rows = buyerLedgerDao.findAll(clientId, buyerId, conn);
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        List<BuyerLedger> rows = buyerLedgerDao.findAll(groupId, buyerId, conn);
         if (rows.isEmpty()) {
             return;
         }
-        BigDecimal obValue = openingBalanceConfigDao.findBuyerOpeningBalance(clientId, buyerId, conn);
-        LocalDate obDate = openingBalanceConfigDao.findBuyerOpeningBalanceDate(clientId, buyerId, conn);
+        BigDecimal obValue = openingBalanceConfigDao.findBuyerOpeningBalance(groupId, buyerId, conn);
+        LocalDate obDate = openingBalanceConfigDao.findBuyerOpeningBalanceDate(groupId, buyerId, conn);
         SettleResult result = findLatestBuyerZeroDate(rows, writtenDate, obValue, obDate);
         if (result.zeroDate != null) {
-            buyerLedgerDao.deactivateLedgerRows(clientId, buyerId, result.zeroDate, conn);
-            buyerLedgerDao.mergeDeactivatedRows(clientId, buyerId, result.zeroDate, conn);
-            stampBuyerOpenings(clientId, buyerId, result, conn);
-            openingBalanceConfigDao.clearBuyerOpeningBalance(clientId, buyerId, conn);
+            buyerLedgerDao.deactivateLedgerRows(groupId, buyerId, result.zeroDate, conn);
+            buyerLedgerDao.mergeDeactivatedRows(groupId, buyerId, result.zeroDate, conn);
+            stampBuyerOpenings(groupId, buyerId, result, conn);
+            openingBalanceConfigDao.clearBuyerOpeningBalance(groupId, buyerId, conn);
         }
     }
 
-    private void stampFarmerOpenings(Long clientId, String farmerId, SettleResult result, Connection conn) {
+    private void stampFarmerOpenings(Long groupId, String farmerId, SettleResult result, Connection conn) {
         for (Map.Entry<LocalDate, BigDecimal> entry : result.openings.entrySet()) {
             if (result.zeroDate == null || !entry.getKey().isAfter(result.zeroDate)) {
-                farmerLedgerDao.updateOpeningBalance(clientId, farmerId, entry.getKey(), entry.getValue(), conn);
+                farmerLedgerDao.updateOpeningBalance(groupId, farmerId, entry.getKey(), entry.getValue(), conn);
             }
         }
     }
 
-    private void stampBuyerOpenings(Long clientId, String buyerId, SettleResult result, Connection conn) {
+    private void stampBuyerOpenings(Long groupId, String buyerId, SettleResult result, Connection conn) {
         for (Map.Entry<LocalDate, BigDecimal> entry : result.openings.entrySet()) {
             if (!entry.getKey().isAfter(result.zeroDate)) {
-                buyerLedgerDao.updateOpeningBalance(clientId, buyerId, entry.getKey(), entry.getValue(), conn);
+                buyerLedgerDao.updateOpeningBalance(groupId, buyerId, entry.getKey(), entry.getValue(), conn);
             }
         }
     }

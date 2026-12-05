@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.entity.FarmerMaster;
 import com.billing.service.FarmerMasterService;
@@ -25,15 +25,17 @@ public class FarmerMasterController {
 
     @GetMapping("/list")
     public ResponseEntity<ApiResponse<List<FarmerMaster>>> getAllFarmers() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        return ResponseEntity.ok(ApiResponse.success("OK", farmerMasterService.getFarmersByClientId(clientId)));
+        Long groupId = GroupContext.getGroupId();
+        return ResponseEntity.ok(ApiResponse.success("OK", farmerMasterService.getFarmersByGroupId(groupId)));
     }
 
     @PostMapping("/save")
     public ResponseEntity<ApiResponse<Void>> saveFarmer(@RequestBody FarmerMaster farmerMaster) {
         logger.info("saveFarmer: farmerName={}, farmerId={}", farmerMaster.getFarmerName(), farmerMaster.getFarmerId());
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.getGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
+        farmerMaster.setGroupId(groupId);
         farmerMaster.setClientId(clientId);
         farmerMaster.setClientUsername(clientUsername);
 
@@ -44,11 +46,11 @@ public class FarmerMasterController {
         boolean isUpdate = farmerMaster.getFarmerId() != null && !farmerMaster.getFarmerId().isEmpty();
 
         if (isUpdate) {
-            if (farmerMasterService.existsByClientIdAndFarmerNameExcludingId(clientId, farmerMaster.getFarmerName().trim(), farmerMaster.getFarmerId())) {
+            if (farmerMasterService.existsByGroupIdAndFarmerNameExcludingId(groupId, farmerMaster.getFarmerName().trim(), farmerMaster.getFarmerId())) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Farmer name already exists"));
             }
         } else {
-            if (farmerMasterService.existsByClientIdAndFarmerName(clientId, farmerMaster.getFarmerName().trim())) {
+            if (farmerMasterService.existsByGroupIdAndFarmerName(groupId, farmerMaster.getFarmerName().trim())) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Farmer name already exists"));
             }
         }
@@ -60,9 +62,9 @@ public class FarmerMasterController {
 
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteFarmer(@PathVariable String id) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        logger.info("deleteFarmer: id={}, clientId={}", id, clientId);
-        farmerMasterService.deleteFarmer(id, clientId);
+        Long groupId = GroupContext.getGroupId();
+        logger.info("deleteFarmer: id={}, groupId={}", id, groupId);
+        farmerMasterService.deleteFarmer(id, groupId);
         return ResponseEntity.ok(ApiResponse.success("Farmer deleted successfully", null));
     }
 }

@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.BagCountConfigService;
 import org.slf4j.Logger;
@@ -26,35 +26,35 @@ public class BagCountConfigController {
 
     @GetMapping("/flowers")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getFlowers() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        return ResponseEntity.ok(ApiResponse.success("OK", bagCountConfigService.getFlowers(clientId)));
+        Long groupId = GroupContext.requireGroupId();
+        return ResponseEntity.ok(ApiResponse.success("OK", bagCountConfigService.getFlowers(groupId)));
     }
 
     @GetMapping("/farmers")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getFarmers() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        return ResponseEntity.ok(ApiResponse.success("OK", bagCountConfigService.getFarmers(clientId)));
+        Long groupId = GroupContext.requireGroupId();
+        return ResponseEntity.ok(ApiResponse.success("OK", bagCountConfigService.getFarmers(groupId)));
     }
 
     @GetMapping("/list")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getConfigs() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        return ResponseEntity.ok(ApiResponse.success("OK", bagCountConfigService.getConfigs(clientId)));
+        Long groupId = GroupContext.requireGroupId();
+        return ResponseEntity.ok(ApiResponse.success("OK", bagCountConfigService.getConfigs(groupId)));
     }
 
     @GetMapping
     public ResponseEntity<ApiResponse<Map<String, Object>>> getConfig(
             @RequestParam String farmerId, @RequestParam String flowerId, @RequestParam String salesDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         LocalDate date = parseDate(salesDate);
         return ResponseEntity.ok(ApiResponse.success("OK",
-                bagCountConfigService.getConfig(clientId, farmerId, flowerId, date)));
+                bagCountConfigService.getConfig(groupId, farmerId, flowerId, date)));
     }
 
     @GetMapping("/report")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getReport(
             @RequestParam String farmerId, @RequestParam String fromDate, @RequestParam String toDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         LocalDate from = parseDate(fromDate);
         LocalDate to = parseDate(toDate);
         if (from == null || to == null) {
@@ -64,13 +64,14 @@ public class BagCountConfigController {
             return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
         }
         return ResponseEntity.ok(ApiResponse.success("OK",
-                bagCountConfigService.getConfigReport(clientId, farmerId, from, to)));
+                bagCountConfigService.getConfigReport(groupId, farmerId, from, to)));
     }
 
     @PostMapping("/save")
     public ResponseEntity<ApiResponse<Void>> saveConfig(@RequestBody Map<String, String> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
         String farmerId = request.get("farmerId");
         String farmerName = request.get("farmerName");
         if (farmerId == null || farmerId.trim().isEmpty()) {
@@ -92,7 +93,7 @@ public class BagCountConfigController {
             return ResponseEntity.badRequest().body(ApiResponse.error("Sales date is required"));
         }
         Integer bagCount = parseInteger(request.get("bagCount"));
-        bagCountConfigService.saveConfig(clientId, clientUsername,
+        bagCountConfigService.saveConfig(groupId, clientId, clientUsername,
                 farmerId.trim(), farmerName.trim(), flowerId.trim(), flowerName.trim(), salesDate, bagCount);
         return ResponseEntity.ok(ApiResponse.success("Bag count configuration saved successfully", null));
     }
@@ -100,21 +101,21 @@ public class BagCountConfigController {
     @DeleteMapping
     public ResponseEntity<ApiResponse<Void>> deleteConfig(
             @RequestParam String farmerId, @RequestParam String flowerId, @RequestParam String salesDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         LocalDate date = parseDate(salesDate);
         if (date == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Sales date is required"));
         }
-        bagCountConfigService.deleteConfig(clientId, farmerId, flowerId, date);
+        bagCountConfigService.deleteConfig(groupId, farmerId, flowerId, date);
         return ResponseEntity.ok(ApiResponse.success("Bag count configuration deleted successfully", null));
     }
 
     @GetMapping("/saved-total")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getSavedTotal(
             @RequestParam String farmerId, @RequestParam String flowerId, @RequestParam String salesDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         LocalDate date = parseDate(salesDate);
-        int total = bagCountConfigService.getSavedBagTotal(clientId, farmerId, flowerId, date);
+        int total = bagCountConfigService.getSavedBagTotal(groupId, farmerId, flowerId, date);
         return ResponseEntity.ok(ApiResponse.success("OK", java.util.Map.of("total", total)));
     }
 

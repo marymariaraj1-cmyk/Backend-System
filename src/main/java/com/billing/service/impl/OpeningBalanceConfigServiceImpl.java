@@ -1,5 +1,6 @@
 package com.billing.service.impl;
 
+import com.billing.config.GroupContext;
 import com.billing.dao.BuyerLedgerDao;
 import com.billing.dao.FarmerLedgerDao;
 import com.billing.dao.OpeningBalanceConfigDao;
@@ -46,10 +47,10 @@ public class OpeningBalanceConfigServiceImpl implements OpeningBalanceConfigServ
     }
 
     @Override
-    public List<Map<String, Object>> getFarmersWithOpeningBalance(Long clientId) {
-        List<Map<String, Object>> farmers = openingBalanceConfigDao.findAllFarmers(clientId);
-        Map<String, BigDecimal> balances = openingBalanceConfigDao.findFarmerOpeningBalances(clientId);
-        Map<String, LocalDate> dates = openingBalanceConfigDao.findFarmerOpeningBalanceDates(clientId);
+    public List<Map<String, Object>> getFarmersWithOpeningBalance(Long groupId) {
+        List<Map<String, Object>> farmers = openingBalanceConfigDao.findAllFarmers(groupId);
+        Map<String, BigDecimal> balances = openingBalanceConfigDao.findFarmerOpeningBalances(groupId);
+        Map<String, LocalDate> dates = openingBalanceConfigDao.findFarmerOpeningBalanceDates(groupId);
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map<String, Object> farmer : farmers) {
             Map<String, Object> out = new LinkedHashMap<>(farmer);
@@ -63,10 +64,10 @@ public class OpeningBalanceConfigServiceImpl implements OpeningBalanceConfigServ
     }
 
     @Override
-    public List<Map<String, Object>> getBuyersWithOpeningBalance(Long clientId) {
-        List<Map<String, Object>> buyers = openingBalanceConfigDao.findAllBuyers(clientId);
-        Map<String, BigDecimal> balances = openingBalanceConfigDao.findBuyerOpeningBalances(clientId);
-        Map<String, LocalDate> dates = openingBalanceConfigDao.findBuyerOpeningBalanceDates(clientId);
+    public List<Map<String, Object>> getBuyersWithOpeningBalance(Long groupId) {
+        List<Map<String, Object>> buyers = openingBalanceConfigDao.findAllBuyers(groupId);
+        Map<String, BigDecimal> balances = openingBalanceConfigDao.findBuyerOpeningBalances(groupId);
+        Map<String, LocalDate> dates = openingBalanceConfigDao.findBuyerOpeningBalanceDates(groupId);
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map<String, Object> buyer : buyers) {
             Map<String, Object> out = new LinkedHashMap<>(buyer);
@@ -80,15 +81,15 @@ public class OpeningBalanceConfigServiceImpl implements OpeningBalanceConfigServ
     }
 
     @Override
-    public void saveFarmerOpeningBalance(Long clientId, String clientUsername, String farmerId, BigDecimal openingBalance, LocalDate openingBalanceDate) {
+    public void saveFarmerOpeningBalance(Long groupId, Long clientId, String clientUsername, String farmerId, BigDecimal openingBalance, LocalDate openingBalanceDate) {
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                if (openingBalanceDate != null && openingBalanceConfigDao.isFarmerLedgerSettled(conn, clientId, farmerId, openingBalanceDate)) {
+                if (openingBalanceDate != null && openingBalanceConfigDao.isFarmerLedgerSettled(conn, groupId, farmerId, openingBalanceDate)) {
                     throw new IllegalArgumentException(SETTLED_PERIOD_MESSAGE);
                 }
-                openingBalanceConfigDao.upsertFarmerOpeningBalance(conn, clientId, clientUsername, farmerId, openingBalance, openingBalanceDate);
-                LocalDate latestDate = farmerLedgerDao.findLatestDate(clientId, farmerId, conn);
+                openingBalanceConfigDao.upsertFarmerOpeningBalance(conn, groupId, clientId, clientUsername, farmerId, openingBalance, openingBalanceDate);
+                LocalDate latestDate = farmerLedgerDao.findLatestDate(groupId, farmerId, conn);
                 if (latestDate != null) {
                     ledgerSettlementService.settleFarmerIfClosed(clientId, farmerId, latestDate, conn);
                 }
@@ -104,15 +105,15 @@ public class OpeningBalanceConfigServiceImpl implements OpeningBalanceConfigServ
     }
 
     @Override
-    public void saveBuyerOpeningBalance(Long clientId, String clientUsername, String buyerId, BigDecimal openingBalance, LocalDate openingBalanceDate) {
+    public void saveBuyerOpeningBalance(Long groupId, Long clientId, String clientUsername, String buyerId, BigDecimal openingBalance, LocalDate openingBalanceDate) {
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                if (openingBalanceDate != null && openingBalanceConfigDao.isBuyerLedgerSettled(conn, clientId, buyerId, openingBalanceDate)) {
+                if (openingBalanceDate != null && openingBalanceConfigDao.isBuyerLedgerSettled(conn, groupId, buyerId, openingBalanceDate)) {
                     throw new IllegalArgumentException(SETTLED_PERIOD_MESSAGE);
                 }
-                openingBalanceConfigDao.upsertBuyerOpeningBalance(conn, clientId, clientUsername, buyerId, openingBalance, openingBalanceDate);
-                LocalDate latestDate = buyerLedgerDao.findLatestDate(clientId, buyerId, conn);
+                openingBalanceConfigDao.upsertBuyerOpeningBalance(conn, groupId, clientId, clientUsername, buyerId, openingBalance, openingBalanceDate);
+                LocalDate latestDate = buyerLedgerDao.findLatestDate(groupId, buyerId, conn);
                 if (latestDate != null) {
                     ledgerSettlementService.settleBuyerIfClosed(clientId, buyerId, latestDate, conn);
                 }

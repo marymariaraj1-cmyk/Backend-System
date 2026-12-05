@@ -10,15 +10,15 @@ public interface BuyerMasterDao {
 
     BuyerMaster findById(String buyerId);
 
-    List<BuyerMaster> findByClientId(Long clientId);
+    List<BuyerMaster> findByGroupId(Long groupId);
 
-    boolean existsByClientIdAndBuyerName(Long clientId, String buyerName);
+    boolean existsByGroupIdAndBuyerName(Long groupId, String buyerName);
 
-    boolean existsByClientIdAndBuyerNameExcludingId(Long clientId, String buyerName, String buyerId);
+    boolean existsByGroupIdAndBuyerNameExcludingId(Long groupId, String buyerName, String buyerId);
 
-    List<String> findNamesByClientId(Long clientId);
+    List<String> findNamesByGroupId(Long groupId);
 
-    String findIdByNameAndClientId(Long clientId, String buyerName);
+    String findIdByNameAndGroupId(Long groupId, String buyerName);
 
-    void deleteById(String buyerId, Long clientId);
+    void deleteById(String buyerId, Long groupId);
 }

@@ -22,41 +22,41 @@ public class BuyerLedgerReportServiceImpl implements BuyerLedgerReportService {
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerLedgerReport(Long clientId, String clientUsername, String buyerId,
+    public List<Map<String, Object>> getBuyerLedgerReport(Long groupId, String buyerId,
                                                           LocalDate fromDate, LocalDate toDate) {
-        return buyerLedgerReportDao.findByDateRange(clientId, clientUsername, buyerId, fromDate, toDate);
+        return buyerLedgerReportDao.findByDateRange(groupId, buyerId, fromDate, toDate);
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerList(Long clientId) {
-        return buyerLedgerReportDao.findBuyerList(clientId);
+    public List<Map<String, Object>> getBuyerList(Long groupId) {
+        return buyerLedgerReportDao.findBuyerList(groupId);
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerLedgerDetail(Long clientId, String clientUsername, String buyerId,
+    public List<Map<String, Object>> getBuyerLedgerDetail(Long groupId, String buyerId,
                                                           LocalDate fromDate, LocalDate toDate) {
-        List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(clientId, clientUsername, buyerId);
-        return buildDetail(rows, clientId, buyerId, true, fromDate, toDate);
+        List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(groupId, buyerId);
+        return buildDetail(rows, groupId, buyerId, true, fromDate, toDate);
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerLedgerDetailAll(Long clientId, String clientUsername, String buyerId) {
-        List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(clientId, clientUsername, buyerId);
-        return buildDetail(rows, clientId, buyerId, false, null, null);
+    public List<Map<String, Object>> getBuyerLedgerDetailAll(Long groupId, String buyerId) {
+        List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(groupId, buyerId);
+        return buildDetail(rows, groupId, buyerId, false, null, null);
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerLedgerReportDetail(Long clientId, String clientUsername, String buyerId,
+    public List<Map<String, Object>> getBuyerLedgerReportDetail(Long groupId, String buyerId,
                                                                 LocalDate fromDate, LocalDate toDate) {
-        List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(clientId, clientUsername, buyerId);
-        return buildDetail(rows, clientId, buyerId, false, fromDate, toDate);
+        List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(groupId, buyerId);
+        return buildDetail(rows, groupId, buyerId, false, fromDate, toDate);
     }
 
-    private List<Map<String, Object>> buildDetail(List<Map<String, Object>> rows, Long clientId, String buyerId,
+    private List<Map<String, Object>> buildDetail(List<Map<String, Object>> rows, Long groupId, String buyerId,
                                                   boolean activeOnly, LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> result = new ArrayList<>();
-        BigDecimal obValue = buyerLedgerReportDao.findConfiguredOpeningBalance(clientId, buyerId);
-        LocalDate obDate = buyerLedgerReportDao.findConfiguredOpeningBalanceDate(clientId, buyerId);
+        BigDecimal obValue = buyerLedgerReportDao.findConfiguredOpeningBalance(groupId, buyerId);
+        LocalDate obDate = buyerLedgerReportDao.findConfiguredOpeningBalanceDate(groupId, buyerId);
         BigDecimal running = BigDecimal.ZERO;
         BigDecimal activeRunning = BigDecimal.ZERO;
         boolean haveActive = false;

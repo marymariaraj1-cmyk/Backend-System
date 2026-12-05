@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.FarmerSalesReportService;
 import org.slf4j.Logger;
@@ -26,8 +26,7 @@ public class FarmerSalesReportController {
 
     @PostMapping("/farmer-sales-report/data")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getReportData(@RequestBody Map<String, String> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
         try {
             String fromDateStr = request.get("fromDate");
             String toDateStr = request.get("toDate");
@@ -45,8 +44,7 @@ public class FarmerSalesReportController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
             }
 
-            List<Map<String, Object>> report = farmerSalesReportService.getFarmerSalesReport(
-                    clientId, clientUsername, fromDate, toDate);
+            List<Map<String, Object>> report = farmerSalesReportService.getFarmerSalesReport(groupId, fromDate, toDate);
             return ResponseEntity.ok(ApiResponse.success("OK", report));
         } catch (Exception e) {
             logger.error("getReportData: error", e);

@@ -45,7 +45,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         }
 
         List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_CLIENT"));
+        authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
 
         logger.info("loadUserByUsername: client loaded, username={}, shopName={}", username, client.getClientShopName());
         return new User(client.getClientUsername(), client.getClientPassword(), authorities);

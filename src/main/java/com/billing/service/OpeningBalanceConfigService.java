@@ -7,11 +7,11 @@ import java.util.Map;
 
 public interface OpeningBalanceConfigService {
 
-    List<Map<String, Object>> getFarmersWithOpeningBalance(Long clientId);
+    List<Map<String, Object>> getFarmersWithOpeningBalance(Long groupId);
 
-    List<Map<String, Object>> getBuyersWithOpeningBalance(Long clientId);
+    List<Map<String, Object>> getBuyersWithOpeningBalance(Long groupId);
 
-    void saveFarmerOpeningBalance(Long clientId, String clientUsername, String farmerId, BigDecimal openingBalance, LocalDate openingBalanceDate);
+    void saveFarmerOpeningBalance(Long groupId, Long clientId, String clientUsername, String farmerId, BigDecimal openingBalance, LocalDate openingBalanceDate);
 
-    void saveBuyerOpeningBalance(Long clientId, String clientUsername, String buyerId, BigDecimal openingBalance, LocalDate openingBalanceDate);
+    void saveBuyerOpeningBalance(Long groupId, Long clientId, String clientUsername, String buyerId, BigDecimal openingBalance, LocalDate openingBalanceDate);
 }

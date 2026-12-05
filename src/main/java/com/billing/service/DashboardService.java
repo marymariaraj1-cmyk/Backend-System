@@ -4,5 +4,5 @@ import com.billing.dto.DashboardData;
 
 public interface DashboardService {
 
-    DashboardData getDashboardData(Long clientId);
+    DashboardData getDashboardData(Long groupId);
 }

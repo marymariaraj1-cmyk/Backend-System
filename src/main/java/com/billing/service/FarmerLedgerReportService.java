@@ -6,16 +6,16 @@ import java.util.Map;
 
 public interface FarmerLedgerReportService {
 
-    List<Map<String, Object>> getFarmerLedgerReport(Long clientId, String clientUsername, String farmerId,
+    List<Map<String, Object>> getFarmerLedgerReport(Long groupId, String farmerId,
                                                     LocalDate fromDate, LocalDate toDate);
 
-    List<Map<String, Object>> getFarmerList(Long clientId);
+    List<Map<String, Object>> getFarmerList(Long groupId);
 
-    List<Map<String, Object>> getFarmerLedgerDetail(Long clientId, String clientUsername, String farmerId,
+    List<Map<String, Object>> getFarmerLedgerDetail(Long groupId, String farmerId,
                                                     LocalDate fromDate, LocalDate toDate);
 
-    List<Map<String, Object>> getFarmerLedgerDetailAll(Long clientId, String clientUsername, String farmerId);
+    List<Map<String, Object>> getFarmerLedgerDetailAll(Long groupId, String farmerId);
 
-    List<Map<String, Object>> getFarmerLedgerReportDetail(Long clientId, String clientUsername, String farmerId,
+    List<Map<String, Object>> getFarmerLedgerReportDetail(Long groupId, String farmerId,
                                                           LocalDate fromDate, LocalDate toDate);
 }

@@ -96,7 +96,7 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
             throw new IllegalArgumentException("At least one sales row is required");
         }
 
-        String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, farmerName.trim());
+        String farmerId = farmerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), farmerName.trim());
         if (farmerId == null) {
             throw new IllegalArgumentException("Farmer name '" + farmerName + "' not found in Farmer Master. Please add it there first.");
         }
@@ -106,7 +106,7 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
 
         LocalDate date = SalesUtil.parseDate(request.getSalesDate());
 
-        List<String> validFlowers = flowerMasterDao.findNamesByClientId(clientId);
+        List<String> validFlowers = flowerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId());
         Set<String> flowerSet = validFlowers.stream()
                 .map(String::trim).map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
@@ -124,7 +124,7 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
                 throw new IllegalArgumentException("Amount must be greater than zero");
             }
 
-            String flowerId = flowerMasterDao.findIdByNameAndClientId(clientId, line.getFlowerType().trim());
+            String flowerId = flowerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), line.getFlowerType().trim());
 
             BigDecimal weight = BigDecimal.ZERO;
             BigDecimal rate = BigDecimal.ZERO;
@@ -139,6 +139,7 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
             Sales sales = new Sales();
             sales.setClientId(clientId);
             sales.setClientUsername(clientUsername);
+            sales.setGroupId(com.billing.config.GroupContext.requireGroupId());
             sales.setFarmerId(farmerId);
             sales.setFarmerName(farmerName.trim());
             sales.setSalesDate(date);
@@ -159,7 +160,7 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, conn);
+            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, com.billing.config.GroupContext.getGroupId(), conn);
             String saleSlotId = clientUsername + "Slot" + slotNo;
             for (Sales sales : entities) {
                 sales.setSaleSlotId(saleSlotId);
@@ -201,7 +202,7 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
      */
     private void recalcFarmerAggregate(Long clientId, String clientUsername, String farmerId, String farmerName,
                                        LocalDate date, BigDecimal debitAmount, Connection conn) {
-        List<Map<String, Object>> dayRows = intakeDirectSaleDao.findFarmerDayRowsAll(clientId, farmerId, date, conn);
+        List<Map<String, Object>> dayRows = intakeDirectSaleDao.findFarmerDayRowsAll(com.billing.config.GroupContext.requireGroupId(), farmerId, date, conn);
         BigDecimal total = BigDecimal.ZERO;
         List<String> salesIds = new ArrayList<>();
         String storedName = farmerName;
@@ -216,21 +217,22 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
         total = RoundOffUtil.round(total);
 
         BigDecimal commission = RoundOffUtil.round(
-                total.multiply(commissionConfigService.getCommissionPercent(clientId).movePointLeft(2)));
+                total.multiply(commissionConfigService.getCommissionPercent(com.billing.config.GroupContext.requireGroupId()).movePointLeft(2)));
         BigDecimal net = RoundOffUtil.round(total.subtract(commission));
         BigDecimal effectiveDebit = resolveDebit(clientId, farmerId, date, debitAmount);
         BigDecimal finalAmt = RoundOffUtil.round(net.subtract(effectiveDebit));
 
-        salesEditDao.reconcileSummary(clientId, clientUsername, farmerId, storedName,
+        salesEditDao.reconcileSummary(com.billing.config.GroupContext.requireGroupId(), clientId, clientUsername, farmerId, storedName,
                 date, total, commission, net, effectiveDebit, finalAmt, conn);
 
-        FarmerLedger ledgerRow = farmerLedgerDao.findRow(clientId, farmerId, date, conn);
+        FarmerLedger ledgerRow = farmerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
         if (ledgerRow != null) {
-            farmerLedgerDao.setCreditAmt(clientId, clientUsername, farmerId, storedName, date, finalAmt, conn);
+            farmerLedgerDao.setCreditAmt(com.billing.config.GroupContext.getGroupId(), clientUsername, farmerId, storedName, date, finalAmt, conn);
         } else {
             FarmerLedger freshLedger = new FarmerLedger();
             freshLedger.setClientId(clientId);
             freshLedger.setClientUsername(clientUsername);
+            freshLedger.setGroupId(com.billing.config.GroupContext.requireGroupId());
             freshLedger.setFarmerId(farmerId);
             freshLedger.setFarmerName(storedName);
             freshLedger.setSalesDate(date);
@@ -238,7 +240,7 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
             freshLedger.setCreditAmt(finalAmt);
             farmerLedgerDao.insert(freshLedger, conn);
         }
-        farmerLedgerDao.updateSalesIds(clientId, farmerId, date, String.join(",", salesIds), conn);
+        farmerLedgerDao.updateSalesIds(com.billing.config.GroupContext.getGroupId(), farmerId, date, String.join(",", salesIds), conn);
 
         ledgerSettlementService.settleFarmerIfClosed(clientId, farmerId, date, conn);
 
@@ -255,7 +257,7 @@ public class FlowerIntakeSaleServiceImpl implements FlowerIntakeSaleService {
         if (requestDebit != null && requestDebit.compareTo(BigDecimal.ZERO) > 0) {
             return requestDebit;
         }
-        Map<String, Object> summaryRow = salesEditDao.fetchSummary(clientId, farmerId, date);
+        Map<String, Object> summaryRow = salesEditDao.fetchSummary(com.billing.config.GroupContext.requireGroupId(), farmerId, date);
         if (summaryRow != null && summaryRow.get("debitAmt") != null) {
             return RoundOffUtil.round(new BigDecimal(String.valueOf(summaryRow.get("debitAmt"))));
         }

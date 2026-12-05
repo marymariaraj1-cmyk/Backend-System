@@ -22,41 +22,41 @@ public class FarmerLedgerReportServiceImpl implements FarmerLedgerReportService 
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerLedgerReport(Long clientId, String clientUsername, String farmerId,
+    public List<Map<String, Object>> getFarmerLedgerReport(Long groupId, String farmerId,
                                                            LocalDate fromDate, LocalDate toDate) {
-        return farmerLedgerReportDao.findByDateRange(clientId, clientUsername, farmerId, fromDate, toDate);
+        return farmerLedgerReportDao.findByDateRange(groupId, farmerId, fromDate, toDate);
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerList(Long clientId) {
-        return farmerLedgerReportDao.findFarmerList(clientId);
+    public List<Map<String, Object>> getFarmerList(Long groupId) {
+        return farmerLedgerReportDao.findFarmerList(groupId);
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerLedgerDetail(Long clientId, String clientUsername, String farmerId,
+    public List<Map<String, Object>> getFarmerLedgerDetail(Long groupId, String farmerId,
                                                            LocalDate fromDate, LocalDate toDate) {
-        List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(clientId, clientUsername, farmerId);
-        return buildDetail(rows, clientId, farmerId, true, fromDate, toDate);
+        List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(groupId, farmerId);
+        return buildDetail(rows, groupId, farmerId, true, fromDate, toDate);
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerLedgerDetailAll(Long clientId, String clientUsername, String farmerId) {
-        List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(clientId, clientUsername, farmerId);
-        return buildDetail(rows, clientId, farmerId, false, null, null);
+    public List<Map<String, Object>> getFarmerLedgerDetailAll(Long groupId, String farmerId) {
+        List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(groupId, farmerId);
+        return buildDetail(rows, groupId, farmerId, false, null, null);
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerLedgerReportDetail(Long clientId, String clientUsername, String farmerId,
+    public List<Map<String, Object>> getFarmerLedgerReportDetail(Long groupId, String farmerId,
                                                                  LocalDate fromDate, LocalDate toDate) {
-        List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(clientId, clientUsername, farmerId);
-        return buildDetail(rows, clientId, farmerId, false, fromDate, toDate);
+        List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(groupId, farmerId);
+        return buildDetail(rows, groupId, farmerId, false, fromDate, toDate);
     }
 
-    private List<Map<String, Object>> buildDetail(List<Map<String, Object>> rows, Long clientId, String farmerId,
+    private List<Map<String, Object>> buildDetail(List<Map<String, Object>> rows, Long groupId, String farmerId,
                                                   boolean activeOnly, LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> result = new ArrayList<>();
-        BigDecimal obValue = farmerLedgerReportDao.findConfiguredOpeningBalance(clientId, farmerId);
-        LocalDate obDate = farmerLedgerReportDao.findConfiguredOpeningBalanceDate(clientId, farmerId);
+        BigDecimal obValue = farmerLedgerReportDao.findConfiguredOpeningBalance(groupId, farmerId);
+        LocalDate obDate = farmerLedgerReportDao.findConfiguredOpeningBalanceDate(groupId, farmerId);
         BigDecimal running = BigDecimal.ZERO;
         BigDecimal activeRunning = BigDecimal.ZERO;
         boolean haveActive = false;

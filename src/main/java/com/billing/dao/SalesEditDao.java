@@ -8,29 +8,29 @@ import java.util.Map;
 
 public interface SalesEditDao {
 
-    List<Map<String, Object>> fetchSales(Long clientId, String farmerId, LocalDate salesDate);
+    List<Map<String, Object>> fetchSales(Long groupId, String farmerId, LocalDate salesDate);
 
-    Map<String, Object> fetchSummary(Long clientId, String farmerId, LocalDate salesDate);
+    Map<String, Object> fetchSummary(Long groupId, String farmerId, LocalDate salesDate);
 
-    Map<String, Object> findSalesRow(Long clientId, Long salesId);
+    Map<String, Object> findSalesRow(Long groupId, Long salesId);
 
-    void updateSalesRow(Long salesId, Long clientId, String flowerType,
+    void updateSalesRow(Long salesId, Long groupId, String flowerType,
                         BigDecimal totalWeight, BigDecimal perKgRate, BigDecimal price,
                         String flowerId, Integer bagCount,
                         Connection conn);
 
-    void adjustSummarySalesAmounts(Long clientId, String farmerId, LocalDate salesDate,
+    void adjustSummarySalesAmounts(Long groupId, String farmerId, LocalDate salesDate,
                                    BigDecimal totalDelta, BigDecimal commissionDelta,
                                    BigDecimal netDelta, BigDecimal finalDelta,
                                    Connection conn);
 
-    void reconcileSummary(Long clientId, String clientUsername, String farmerId, String farmerName,
+    void reconcileSummary(Long groupId, Long clientId, String clientUsername, String farmerId, String farmerName,
                           LocalDate salesDate, BigDecimal totalSalesAmt, BigDecimal commissionAmt,
                           BigDecimal totalNetAmt, BigDecimal debitAmt, BigDecimal finalAmt,
                           Connection conn);
 
-    void updateSalesRowCustomerName(Long salesId, Long clientId, String customerName,
+    void updateSalesRowCustomerName(Long salesId, Long groupId, String customerName,
                                     String buyerId, Connection conn);
 
-    void deleteSalesRow(Long salesId, Long clientId, Connection conn);
+    void deleteSalesRow(Long salesId, Long groupId, Connection conn);
 }

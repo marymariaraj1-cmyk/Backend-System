@@ -7,8 +7,8 @@ import java.util.List;
 public interface BuyerMasterService {
     BuyerMaster saveBuyer(BuyerMaster buyerMaster);
     BuyerMaster getBuyerById(String buyerId);
-    List<BuyerMaster> getBuyersByClientId(Long clientId);
-    boolean existsByClientIdAndBuyerName(Long clientId, String buyerName);
-    boolean existsByClientIdAndBuyerNameExcludingId(Long clientId, String buyerName, String buyerId);
-    void deleteBuyer(String buyerId, Long clientId);
+    List<BuyerMaster> getBuyersByGroupId(Long groupId);
+    boolean existsByGroupIdAndBuyerName(Long groupId, String buyerName);
+    boolean existsByGroupIdAndBuyerNameExcludingId(Long groupId, String buyerName, String buyerId);
+    void deleteBuyer(String buyerId, Long groupId);
 }

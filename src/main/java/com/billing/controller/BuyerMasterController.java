@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.entity.BuyerMaster;
 import com.billing.service.BuyerMasterService;
@@ -25,15 +25,17 @@ public class BuyerMasterController {
 
     @GetMapping("/list")
     public ResponseEntity<ApiResponse<List<BuyerMaster>>> getAllBuyers() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        return ResponseEntity.ok(ApiResponse.success("OK", buyerMasterService.getBuyersByClientId(clientId)));
+        Long groupId = GroupContext.getGroupId();
+        return ResponseEntity.ok(ApiResponse.success("OK", buyerMasterService.getBuyersByGroupId(groupId)));
     }
 
     @PostMapping("/save")
     public ResponseEntity<ApiResponse<Void>> saveBuyer(@RequestBody BuyerMaster buyerMaster) {
         logger.info("saveBuyer: buyerName={}, buyerId={}", buyerMaster.getBuyerName(), buyerMaster.getBuyerId());
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.getGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
+        buyerMaster.setGroupId(groupId);
         buyerMaster.setClientId(clientId);
         buyerMaster.setClientUsername(clientUsername);
 
@@ -44,11 +46,11 @@ public class BuyerMasterController {
         boolean isUpdate = buyerMaster.getBuyerId() != null && !buyerMaster.getBuyerId().isEmpty();
 
         if (isUpdate) {
-            if (buyerMasterService.existsByClientIdAndBuyerNameExcludingId(clientId, buyerMaster.getBuyerName().trim(), buyerMaster.getBuyerId())) {
+            if (buyerMasterService.existsByGroupIdAndBuyerNameExcludingId(groupId, buyerMaster.getBuyerName().trim(), buyerMaster.getBuyerId())) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Buyer name already exists"));
             }
         } else {
-            if (buyerMasterService.existsByClientIdAndBuyerName(clientId, buyerMaster.getBuyerName().trim())) {
+            if (buyerMasterService.existsByGroupIdAndBuyerName(groupId, buyerMaster.getBuyerName().trim())) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Buyer name already exists"));
             }
         }
@@ -60,9 +62,9 @@ public class BuyerMasterController {
 
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteBuyer(@PathVariable String id) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        logger.info("deleteBuyer: id={}, clientId={}", id, clientId);
-        buyerMasterService.deleteBuyer(id, clientId);
+        Long groupId = GroupContext.getGroupId();
+        logger.info("deleteBuyer: id={}, groupId={}", id, groupId);
+        buyerMasterService.deleteBuyer(id, groupId);
         return ResponseEntity.ok(ApiResponse.success("Buyer deleted successfully", null));
     }
 }

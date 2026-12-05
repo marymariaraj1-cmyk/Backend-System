@@ -61,12 +61,14 @@ public class AuthController {
 
             SessionUser sessionUser;
             if ("ROLE_ADMIN".equals(role)) {
-                sessionUser = new SessionUser(null, "admin", "Administrator", role);
+                sessionUser = new SessionUser(null, null, "admin", "Administrator", role);
             } else {
                 ClientMaster client = clientMasterService.getClientByUsername(request.getUsername());
-                sessionUser = new SessionUser(client.getClientId(), client.getClientUsername(), client.getClientShopName(), role);
+                sessionUser = new SessionUser(client.getClientId(), client.getGroupId(),
+                        client.getClientUsername(), client.getClientShopName(), role);
             }
-            SessionConfig.setSessionUser(sessionUser.getClientId(), sessionUser.getClientUsername(), sessionUser.getShopName(), sessionUser.getRole());
+            SessionConfig.setSessionUser(sessionUser.getClientId(), sessionUser.getGroupId(),
+                    sessionUser.getClientUsername(), sessionUser.getShopName(), sessionUser.getRole());
 
             return ResponseEntity.ok(ApiResponse.success("Login successful", buildUserData(sessionUser)));
         } catch (org.springframework.security.core.AuthenticationException e) {
@@ -96,6 +98,7 @@ public class AuthController {
     private Map<String, Object> buildUserData(SessionUser user) {
         Map<String, Object> data = new HashMap<>();
         data.put("clientId", user.getClientId());
+        data.put("groupId", user.getGroupId());
         data.put("clientUsername", user.getClientUsername());
         data.put("shopName", user.getShopName());
         data.put("role", user.getRole());

@@ -25,13 +25,13 @@ public class CurrentDayProfitDaoImpl implements CurrentDayProfitDao {
     private static final String SELECT_TODAY_SUMMARY_SQL =
             "SELECT FARMER_ID, FARMER_NAME, TOTAL_SALES_AMT, TOTAL_NET_AMT, DEBIT_AMT, FINAL_AMT, COMMISSION_AMT " +
             "FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = CURDATE() " +
+            "WHERE GROUP_ID = ? AND SALES_DATE = CURDATE() " +
             "ORDER BY FARMER_NAME";
 
     private static final String SELECT_TODAY_SALES_SQL =
             "SELECT FARMER_ID, FARMER_NAME, CUST_NAME, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = CURDATE()" + SalesUtil.FARMER_SIDE_FILTER;
+            "WHERE GROUP_ID = ? AND SALES_DATE = CURDATE()" + SalesUtil.FARMER_SIDE_FILTER;
 
     private static final String ORDER_BY_FARMER = " ORDER BY FARMER_NAME";
 
@@ -42,12 +42,12 @@ public class CurrentDayProfitDaoImpl implements CurrentDayProfitDao {
     }
 
     @Override
-    public List<Map<String, Object>> findTodaySummary(Long clientId) {
-        logger.info("findTodaySummary: clientId={}", clientId);
+    public List<Map<String, Object>> findTodaySummary(Long groupId) {
+        logger.info("findTodaySummary: groupId={}", groupId);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_TODAY_SUMMARY_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -70,14 +70,14 @@ public class CurrentDayProfitDaoImpl implements CurrentDayProfitDao {
     }
 
     @Override
-    public List<Map<String, Object>> findTodaySales(Long clientId, String farmerId) {
-        logger.info("findTodaySales: clientId={}, farmerId={}", clientId, farmerId);
+    public List<Map<String, Object>> findTodaySales(Long groupId, String farmerId) {
+        logger.info("findTodaySales: groupId={}, farmerId={}", groupId, farmerId);
         boolean filterFarmer = farmerId != null && !farmerId.trim().isEmpty();
         String sql = SELECT_TODAY_SALES_SQL + (filterFarmer ? " AND FARMER_ID = ?" : "") + ORDER_BY_FARMER;
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             if (filterFarmer) {
                 ps.setString(2, farmerId.trim());
             }

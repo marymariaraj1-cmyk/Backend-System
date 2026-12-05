@@ -11,15 +11,15 @@ public interface SalesTotalSummaryDao {
 
     void upsert(SalesTotalSummary summary, Connection conn);
 
-    List<Map<String, Object>> findSummaryByDateRange(Long clientId, LocalDate fromDate, LocalDate toDate);
+    List<Map<String, Object>> findSummaryByDateRange(Long groupId, LocalDate fromDate, LocalDate toDate);
 
-    List<Map<String, Object>> findSummaryForDate(Long clientId, LocalDate salesDate);
+    List<Map<String, Object>> findSummaryForDate(Long groupId, LocalDate salesDate);
 
-    Map<String, Object> findRow(Long clientId, String farmerId, LocalDate salesDate);
+    Map<String, Object> findRow(Long groupId, String farmerId, LocalDate salesDate);
 
-    Map<String, Object> findLatestBefore(Long clientId, String farmerId, LocalDate date);
+    Map<String, Object> findLatestBefore(Long groupId, String farmerId, LocalDate date);
 
-    void adjustDebit(Long clientId, String farmerId, LocalDate salesDate, java.math.BigDecimal debitAmount, Connection conn);
+    void adjustDebit(Long groupId, String farmerId, LocalDate salesDate, java.math.BigDecimal debitAmount, Connection conn);
 
-    void deleteRow(Long clientId, String farmerId, LocalDate salesDate, Connection conn);
+    void deleteRow(Long groupId, String farmerId, LocalDate salesDate, Connection conn);
 }

@@ -29,61 +29,62 @@ public class FarmerTransactionDaoImpl implements FarmerTransactionDao {
     }
 
     private static final String INSERT_SQL =
-            "INSERT INTO BLOOMBUDDY_FARMER_TRANSACTION (CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, EXCESS_DEBIT_AMT, DEB_AMT, PAYMENT_MODE) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            "INSERT INTO BLOOMBUDDY_FARMER_TRANSACTION (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, EXCESS_DEBIT_AMT, DEB_AMT, PAYMENT_MODE) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private static final String SELECT_BY_FARMER_DATE_SQL =
-            "SELECT FARMER_TRANSACTION_ID, CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, EXCESS_DEBIT_AMT, DEB_AMT, PAYMENT_MODE "
+            "SELECT FARMER_TRANSACTION_ID, CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, EXCESS_DEBIT_AMT, DEB_AMT, PAYMENT_MODE "
                     + "FROM BLOOMBUDDY_FARMER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE BETWEEN ? AND ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE BETWEEN ? AND ? "
                     + "ORDER BY TRANSACTION_DATE DESC, FARMER_TRANSACTION_ID DESC";
 
     private static final String SUM_DEB_AMT_SQL =
             "SELECT COALESCE(SUM(DEB_AMT), 0) FROM BLOOMBUDDY_FARMER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE = ?";
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE = ?";
 
     private static final String SELECT_DEB_AMTS_SQL =
             "SELECT DEB_AMT FROM BLOOMBUDDY_FARMER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE = ? AND DEB_AMT > 0 "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE = ? AND DEB_AMT > 0 "
                     + "ORDER BY FARMER_TRANSACTION_ID ASC";
 
     private static final String SELECT_LATEST_CASH_PAID_SQL =
             "SELECT CASH_PAID_AMT FROM BLOOMBUDDY_FARMER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE = ? AND CASH_PAID_AMT > 0 "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE = ? AND CASH_PAID_AMT > 0 "
                     + "ORDER BY FARMER_TRANSACTION_ID DESC LIMIT 1";
 
     private static final String SELECT_COLUMNS =
-            "FARMER_TRANSACTION_ID, CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, EXCESS_DEBIT_AMT, DEB_AMT, PAYMENT_MODE";
+            "FARMER_TRANSACTION_ID, CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, EXCESS_DEBIT_AMT, DEB_AMT, PAYMENT_MODE";
 
     private static final String SELECT_BY_ID_SQL =
             "SELECT " + SELECT_COLUMNS + " FROM BLOOMBUDDY_FARMER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND FARMER_TRANSACTION_ID = ?";
+                    + "WHERE GROUP_ID = ? AND FARMER_TRANSACTION_ID = ?";
 
     private static final String UPDATE_AMOUNTS_SQL =
             "UPDATE BLOOMBUDDY_FARMER_TRANSACTION SET EXCESS_DEBIT_AMT = ?, DEB_AMT = ?, PAYMENT_MODE = ? "
-                    + "WHERE CLIENT_ID = ? AND FARMER_TRANSACTION_ID = ?";
+                    + "WHERE GROUP_ID = ? AND FARMER_TRANSACTION_ID = ?";
 
     private static final String DELETE_BY_ID_SQL =
             "DELETE FROM BLOOMBUDDY_FARMER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND FARMER_TRANSACTION_ID = ?";
+                    + "WHERE GROUP_ID = ? AND FARMER_TRANSACTION_ID = ?";
 
     private static final String DELETE_DEBITS_FOR_DATE_SQL =
             "DELETE FROM BLOOMBUDDY_FARMER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE = ? AND DEB_AMT > 0";
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND TRANSACTION_DATE = ? AND DEB_AMT > 0";
 
     @Override
     public FarmerTransaction insert(FarmerTransaction txn, Connection conn) {
-        logger.info("insert: farmerId={}, clientId={}, excessDebitAmt={}", txn.getFarmerId(), txn.getClientId(), txn.getExcessDebitAmt());
+        logger.info("insert: farmerId={}, clientId={}, groupId={}, excessDebitAmt={}", txn.getFarmerId(), txn.getClientId(), txn.getGroupId(), txn.getExcessDebitAmt());
         try (PreparedStatement ps = conn.prepareStatement(INSERT_SQL, new String[]{"FARMER_TRANSACTION_ID"})) {
             ps.setLong(1, txn.getClientId());
             ps.setString(2, txn.getClientUsername());
-            ps.setString(3, txn.getFarmerId());
-            ps.setString(4, txn.getFarmerName());
-            ps.setDate(5, Date.valueOf(txn.getTransactionDate()));
-            ps.setBigDecimal(6, txn.getCashPaidAmt());
-            ps.setBigDecimal(7, txn.getExcessDebitAmt());
-            ps.setBigDecimal(8, txn.getDebAmt());
-            ps.setString(9, txn.getPaymentMode() != null ? txn.getPaymentMode() : "C");
+            ps.setLong(3, txn.getGroupId());
+            ps.setString(4, txn.getFarmerId());
+            ps.setString(5, txn.getFarmerName());
+            ps.setDate(6, Date.valueOf(txn.getTransactionDate()));
+            ps.setBigDecimal(7, txn.getCashPaidAmt());
+            ps.setBigDecimal(8, txn.getExcessDebitAmt());
+            ps.setBigDecimal(9, txn.getDebAmt());
+            ps.setString(10, txn.getPaymentMode() != null ? txn.getPaymentMode() : "C");
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -242,12 +243,13 @@ public class FarmerTransactionDaoImpl implements FarmerTransactionDao {
     @Override
     public void setTotalDebitForDate(Long clientId, String clientUsername, String farmerId, String farmerName,
                                     LocalDate transactionDate, java.math.BigDecimal newTotalDebit, Connection conn) {
-        logger.info("setTotalDebitForDate: clientId={}, farmerId={}, date={}, newTotalDebit={}",
-                clientId, farmerId, transactionDate, newTotalDebit);
+        Long groupId = com.billing.config.GroupContext.getGroupId();
+        logger.info("setTotalDebitForDate: groupId={}, clientId={}, farmerId={}, date={}, newTotalDebit={}",
+                groupId, clientId, farmerId, transactionDate, newTotalDebit);
         try {
             // First delete existing debit rows for this date
             try (PreparedStatement ps = conn.prepareStatement(DELETE_DEBITS_FOR_DATE_SQL)) {
-                ps.setLong(1, clientId);
+                ps.setLong(1, groupId);
                 ps.setString(2, farmerId);
                 ps.setDate(3, Date.valueOf(transactionDate));
                 ps.executeUpdate();
@@ -258,13 +260,14 @@ public class FarmerTransactionDaoImpl implements FarmerTransactionDao {
                 try (PreparedStatement ps = conn.prepareStatement(INSERT_SQL, new String[]{"FARMER_TRANSACTION_ID"})) {
                     ps.setLong(1, clientId);
                     ps.setString(2, clientUsername);
-                    ps.setString(3, farmerId);
-                    ps.setString(4, farmerName);
-                    ps.setDate(5, Date.valueOf(transactionDate));
-                    ps.setBigDecimal(6, java.math.BigDecimal.ZERO); // cashPaidAmt
-                    ps.setBigDecimal(7, java.math.BigDecimal.ZERO); // excessDebitAmt
-                    ps.setBigDecimal(8, RoundOffUtil.round(newTotalDebit)); // debAmt
-                    ps.setString(9, "C"); // paymentMode
+                    ps.setLong(3, groupId);
+                    ps.setString(4, farmerId);
+                    ps.setString(5, farmerName);
+                    ps.setDate(6, Date.valueOf(transactionDate));
+                    ps.setBigDecimal(7, java.math.BigDecimal.ZERO); // cashPaidAmt
+                    ps.setBigDecimal(8, java.math.BigDecimal.ZERO); // excessDebitAmt
+                    ps.setBigDecimal(9, RoundOffUtil.round(newTotalDebit)); // debAmt
+                    ps.setString(10, "C"); // paymentMode
                     ps.executeUpdate();
                 }
             }
@@ -280,6 +283,8 @@ public class FarmerTransactionDaoImpl implements FarmerTransactionDao {
         txn.setFarmerTransactionId(rs.getLong("FARMER_TRANSACTION_ID"));
         txn.setClientId(rs.getLong("CLIENT_ID"));
         txn.setClientUsername(rs.getString("CLIENT_USERNAME"));
+        long gid = rs.getLong("GROUP_ID");
+        txn.setGroupId(rs.wasNull() ? null : gid);
         txn.setFarmerId(rs.getString("FARMER_ID"));
         txn.setFarmerName(rs.getString("FARMER_NAME"));
         txn.setTransactionDate(rs.getDate("TRANSACTION_DATE").toLocalDate());

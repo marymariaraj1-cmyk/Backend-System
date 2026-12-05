@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.CurrentDayProfitService;
 import org.slf4j.Logger;
@@ -25,9 +25,9 @@ public class CurrentDayProfitController {
 
     @GetMapping("/current-day-profit/data")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTodaySummary() {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         try {
-            List<Map<String, Object>> report = currentDayProfitService.getTodaySummary(clientId);
+            List<Map<String, Object>> report = currentDayProfitService.getTodaySummary(groupId);
             return ResponseEntity.ok(ApiResponse.success("OK", report));
         } catch (Exception e) {
             logger.error("getTodaySummary: error", e);
@@ -37,10 +37,10 @@ public class CurrentDayProfitController {
 
     @PostMapping("/current-day-profit/sales-details")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getSalesDetails(@RequestBody Map<String, String> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         try {
             String farmerId = request.get("farmerId");
-            List<Map<String, Object>> details = currentDayProfitService.getTodaySales(clientId, farmerId);
+            List<Map<String, Object>> details = currentDayProfitService.getTodaySales(groupId, farmerId);
             return ResponseEntity.ok(ApiResponse.success("OK", details));
         } catch (Exception e) {
             logger.error("getSalesDetails: error", e);

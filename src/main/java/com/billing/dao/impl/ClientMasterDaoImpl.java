@@ -24,75 +24,122 @@ public class ClientMasterDaoImpl implements ClientMasterDao {
         this.dataSource = dataSource;
     }
 
+    private static final String SELECT_COLUMNS =
+            "c.CLIENT_ID, c.GROUP_ID, c.CLIENT_USERNAME, c.CLIENT_PASSWORD, c.CLIENT_SHOP_NAME, "
+            + "c.CLIENT_SHOP_ADDRESS, c.CLIENT_CONTACT_NO, c.CLIENT_MAIL_ID, g.GROUP_NAME";
+
     private static final String INSERT_SQL =
-            "INSERT INTO BLOOMBUDDY_CLIENT_MASTER (CLIENT_USERNAME, CLIENT_PASSWORD, CLIENT_SHOP_NAME, CLIENT_SHOP_ADDRESS, CLIENT_CONTACT_NO, CLIENT_MAIL_ID) VALUES (?, ?, ?, ?, ?, ?)";
+            "INSERT INTO BLOOMBUDDY_CLIENT_MASTER "
+            + "(GROUP_ID, CLIENT_USERNAME, CLIENT_PASSWORD, CLIENT_SHOP_NAME, CLIENT_SHOP_ADDRESS, "
+            + "CLIENT_CONTACT_NO, CLIENT_MAIL_ID, CREATED_BY, UPDATED_BY) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private static final String SELECT_BY_ID_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, CLIENT_PASSWORD, CLIENT_SHOP_NAME, CLIENT_SHOP_ADDRESS, CLIENT_CONTACT_NO, CLIENT_MAIL_ID FROM BLOOMBUDDY_CLIENT_MASTER WHERE CLIENT_ID = ?";
+            "SELECT " + SELECT_COLUMNS + " FROM BLOOMBUDDY_CLIENT_MASTER c "
+            + "LEFT JOIN BLOOMBUDDY_GROUP_MASTER g ON g.GROUP_ID = c.GROUP_ID WHERE c.CLIENT_ID = ?";
 
     private static final String SELECT_BY_USERNAME_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, CLIENT_PASSWORD, CLIENT_SHOP_NAME, CLIENT_SHOP_ADDRESS, CLIENT_CONTACT_NO, CLIENT_MAIL_ID FROM BLOOMBUDDY_CLIENT_MASTER WHERE CLIENT_USERNAME = ?";
+            "SELECT " + SELECT_COLUMNS + " FROM BLOOMBUDDY_CLIENT_MASTER c "
+            + "LEFT JOIN BLOOMBUDDY_GROUP_MASTER g ON g.GROUP_ID = c.GROUP_ID WHERE c.CLIENT_USERNAME = ?";
 
     private static final String SELECT_ALL_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, CLIENT_PASSWORD, CLIENT_SHOP_NAME, CLIENT_SHOP_ADDRESS, CLIENT_CONTACT_NO, CLIENT_MAIL_ID FROM BLOOMBUDDY_CLIENT_MASTER ORDER BY CLIENT_SHOP_NAME";
+            "SELECT " + SELECT_COLUMNS + " FROM BLOOMBUDDY_CLIENT_MASTER c "
+            + "LEFT JOIN BLOOMBUDDY_GROUP_MASTER g ON g.GROUP_ID = c.GROUP_ID ORDER BY c.CLIENT_SHOP_NAME";
 
     private static final String UPDATE_SQL =
-            "UPDATE BLOOMBUDDY_CLIENT_MASTER SET CLIENT_USERNAME=?, CLIENT_PASSWORD=?, CLIENT_SHOP_NAME=?, CLIENT_SHOP_ADDRESS=?, CLIENT_CONTACT_NO=?, CLIENT_MAIL_ID=? WHERE CLIENT_ID=?";
+            "UPDATE BLOOMBUDDY_CLIENT_MASTER SET GROUP_ID = ?, CLIENT_USERNAME = ?, CLIENT_PASSWORD = ?, "
+            + "CLIENT_SHOP_NAME = ?, CLIENT_SHOP_ADDRESS = ?, CLIENT_CONTACT_NO = ?, CLIENT_MAIL_ID = ?, "
+            + "UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?";
 
     private static final String DELETE_SQL =
             "DELETE FROM BLOOMBUDDY_CLIENT_MASTER WHERE CLIENT_ID=?";
 
-    private static final String CASCADING_TABLES_SQL =
-            "UPDATE BLOOMBUDDY_FARMER_MASTER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_BUYER_MASTER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_FLOWER_MASTER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_SALES SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_FARMER_LEDGER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_BUYER_LEDGER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_FARMER_TRANSACTION SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_BUYER_TRANSACTION SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_CLIENT_SLOT_SEQUENCE SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?; "
-            + "UPDATE BLOOMBUDDY_CLIENT_REPORT SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?";
-
+    /**
+     * Username rename cascade (R8). Every update also stamps UPDATED_BY and keeps
+     * CREATED_DATE pinned, because the audit column has ON UPDATE CURRENT_TIMESTAMP.
+     */
     private static final String[] CASCADING_UPDATE_SQL = {
-            "UPDATE BLOOMBUDDY_FARMER_MASTER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_BUYER_MASTER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_FLOWER_MASTER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_SALES SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_FARMER_LEDGER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_BUYER_LEDGER SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_FARMER_TRANSACTION SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_BUYER_TRANSACTION SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_CLIENT_SLOT_SEQUENCE SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?",
-            "UPDATE BLOOMBUDDY_CLIENT_REPORT SET CLIENT_USERNAME = ? WHERE CLIENT_ID = ?"
+            "UPDATE BLOOMBUDDY_FARMER_MASTER SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_BUYER_MASTER SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_FLOWER_MASTER SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_SALES SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_FARMER_LEDGER SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_BUYER_LEDGER SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_FARMER_TRANSACTION SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_BUYER_TRANSACTION SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_CLIENT_SLOT_SEQUENCE SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?",
+            "UPDATE BLOOMBUDDY_CLIENT_REPORT SET CLIENT_USERNAME = ?, UPDATED_BY = ?, CREATED_DATE = CREATED_DATE WHERE CLIENT_ID = ?"
     };
 
+    /**
+     * Every group-scoped table except CLIENT_MASTER, keyed by the creator.
+     */
+    private static final String[] GROUP_SCOPED_TABLES = {
+            "BLOOMBUDDY_BAG_COUNT_CONFIG",
+            "BLOOMBUDDY_BUYER_LEDGER",
+            "BLOOMBUDDY_BUYER_MASTER",
+            "BLOOMBUDDY_BUYER_OPENING_BALANCE",
+            "BLOOMBUDDY_BUYER_TRANSACTION",
+            "BLOOMBUDDY_CLIENT_ENTITY_SEQUENCE",
+            "BLOOMBUDDY_CLIENT_REPORT",
+            "BLOOMBUDDY_CLIENT_SLOT_SEQUENCE",
+            "BLOOMBUDDY_DAILY_CASH_BOOK",
+            "BLOOMBUDDY_DAILY_CASH_BOOK_DETAIL",
+            "BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG",
+            "BLOOMBUDDY_FARMER_COMMISSION_PERCENTAGE",
+            "BLOOMBUDDY_FARMER_LEDGER",
+            "BLOOMBUDDY_FARMER_MASTER",
+            "BLOOMBUDDY_FARMER_OPENING_BALANCE",
+            "BLOOMBUDDY_FARMER_TRANSACTION",
+            "BLOOMBUDDY_FLOWER_MASTER",
+            "BLOOMBUDDY_FLOWER_PRICE_CONFIG",
+            "BLOOMBUDDY_SALES",
+            "BLOOMBUDDY_SALES_TOTALSUMMARY"
+    };
+
+    private static final String HAS_GROUP_SCOPED_DATA_SQL = buildHasDataSql();
+
+    private static String buildHasDataSql() {
+        StringBuilder sql = new StringBuilder("SELECT (");
+        for (int i = 0; i < GROUP_SCOPED_TABLES.length; i++) {
+            if (i > 0) {
+                sql.append(" OR ");
+            }
+            sql.append("EXISTS(SELECT 1 FROM ").append(GROUP_SCOPED_TABLES[i]).append(" WHERE CLIENT_ID = ?)");
+        }
+        sql.append(") AS HAS_DATA");
+        return sql.toString();
+    }
+
     @Override
-    public ClientMaster save(ClientMaster clientMaster) {
+    public ClientMaster save(ClientMaster clientMaster, String actorUsername) {
         logger.info("save: clientUsername={}", clientMaster.getClientUsername());
         if (clientMaster.getClientId() == null) {
-            return insert(clientMaster);
+            return insert(clientMaster, actorUsername);
         } else {
-            return updateWithCascade(clientMaster);
+            return updateWithCascade(clientMaster, actorUsername);
         }
     }
 
-    private ClientMaster insert(ClientMaster clientMaster) {
+    private ClientMaster insert(ClientMaster clientMaster, String actorUsername) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(INSERT_SQL, new String[]{"CLIENT_ID"})) {
-            ps.setString(1, clientMaster.getClientUsername());
-            ps.setString(2, clientMaster.getClientPassword());
-            ps.setString(3, clientMaster.getClientShopName());
-            ps.setString(4, clientMaster.getClientShopAddress());
-            ps.setString(5, clientMaster.getClientContactNo());
-            ps.setString(6, clientMaster.getClientMailId());
+            ps.setLong(1, clientMaster.getGroupId());
+            ps.setString(2, clientMaster.getClientUsername());
+            ps.setString(3, clientMaster.getClientPassword());
+            ps.setString(4, clientMaster.getClientShopName());
+            ps.setString(5, clientMaster.getClientShopAddress());
+            ps.setString(6, clientMaster.getClientContactNo());
+            ps.setString(7, clientMaster.getClientMailId());
+            ps.setString(8, actorUsername);
+            ps.setString(9, actorUsername);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {
                     clientMaster.setClientId(keys.getLong(1));
                 }
             }
-            logger.info("insert: clientId={}", clientMaster.getClientId());
+            logger.info("insert: clientId={}, groupId={}", clientMaster.getClientId(), clientMaster.getGroupId());
         } catch (SQLException e) {
             logger.error("insert: SQL exception", e);
             throw new RuntimeException("Failed to save client", e);
@@ -100,7 +147,7 @@ public class ClientMasterDaoImpl implements ClientMasterDao {
         return clientMaster;
     }
 
-    private ClientMaster updateWithCascade(ClientMaster clientMaster) {
+    private ClientMaster updateWithCascade(ClientMaster clientMaster, String actorUsername) {
         Connection conn = null;
         try {
             conn = dataSource.getConnection();
@@ -117,14 +164,19 @@ public class ClientMasterDaoImpl implements ClientMasterDao {
             }
 
             try (PreparedStatement ps = conn.prepareStatement(UPDATE_SQL)) {
-                ps.setString(1, clientMaster.getClientUsername());
-                ps.setString(2, clientMaster.getClientPassword());
-                ps.setString(3, clientMaster.getClientShopName());
-                ps.setString(4, clientMaster.getClientShopAddress());
-                ps.setString(5, clientMaster.getClientContactNo());
-                ps.setString(6, clientMaster.getClientMailId());
-                ps.setLong(7, clientMaster.getClientId());
-                ps.executeUpdate();
+                ps.setLong(1, clientMaster.getGroupId());
+                ps.setString(2, clientMaster.getClientUsername());
+                ps.setString(3, clientMaster.getClientPassword());
+                ps.setString(4, clientMaster.getClientShopName());
+                ps.setString(5, clientMaster.getClientShopAddress());
+                ps.setString(6, clientMaster.getClientContactNo());
+                ps.setString(7, clientMaster.getClientMailId());
+                ps.setString(8, actorUsername);
+                ps.setLong(9, clientMaster.getClientId());
+                int rows = ps.executeUpdate();
+                if (rows == 0) {
+                    throw new IllegalStateException("Client not found");
+                }
             }
 
             if (oldUsername != null && !oldUsername.equals(clientMaster.getClientUsername())) {
@@ -135,9 +187,11 @@ public class ClientMasterDaoImpl implements ClientMasterDao {
                 for (String sql : CASCADING_UPDATE_SQL) {
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         ps.setString(1, newUsername);
-                        ps.setLong(2, clientId);
+                        ps.setString(2, actorUsername);
+                        ps.setLong(3, clientId);
                         int rows = ps.executeUpdate();
-                        logger.debug("updateWithCascade: {} rows updated in {}", rows, sql.substring(sql.indexOf("UPDATE ") + 7, sql.indexOf(" SET ")));
+                        logger.debug("updateWithCascade: {} rows updated in {}", rows,
+                                sql.substring(sql.indexOf("UPDATE ") + 7, sql.indexOf(" SET ")));
                     }
                 }
             }
@@ -231,9 +285,27 @@ public class ClientMasterDaoImpl implements ClientMasterDao {
         return findByUsername(username) != null;
     }
 
+    @Override
+    public boolean hasGroupScopedData(Long clientId) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(HAS_GROUP_SCOPED_DATA_SQL)) {
+            for (int i = 0; i < GROUP_SCOPED_TABLES.length; i++) {
+                ps.setLong(i + 1, clientId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBoolean("HAS_DATA");
+            }
+        } catch (SQLException e) {
+            logger.error("hasGroupScopedData: SQL exception", e);
+            throw new RuntimeException("Failed to check client data", e);
+        }
+    }
+
     private ClientMaster mapRow(ResultSet rs) throws SQLException {
         ClientMaster c = new ClientMaster();
         c.setClientId(rs.getLong("CLIENT_ID"));
+        c.setGroupId(rs.getLong("GROUP_ID"));
+        c.setGroupName(rs.getString("GROUP_NAME"));
         c.setClientUsername(rs.getString("CLIENT_USERNAME"));
         c.setClientPassword(rs.getString("CLIENT_PASSWORD"));
         c.setClientShopName(rs.getString("CLIENT_SHOP_NAME"));

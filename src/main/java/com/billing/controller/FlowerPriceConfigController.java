@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.FlowerPriceConfigService;
 import org.slf4j.Logger;
@@ -26,32 +26,33 @@ public class FlowerPriceConfigController {
 
     @GetMapping("/flowers")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getFlowers() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        return ResponseEntity.ok(ApiResponse.success("OK", flowerPriceConfigService.getFlowers(clientId)));
+        Long groupId = GroupContext.requireGroupId();
+        return ResponseEntity.ok(ApiResponse.success("OK", flowerPriceConfigService.getFlowers(groupId)));
     }
 
     @GetMapping("/list")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getPrices(
             @RequestParam String priceDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         LocalDate date = parseDate(priceDate);
         if (date == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Sales date is required"));
         }
-        return ResponseEntity.ok(ApiResponse.success("OK", flowerPriceConfigService.getPrices(clientId, date)));
+        return ResponseEntity.ok(ApiResponse.success("OK", flowerPriceConfigService.getPrices(groupId, date)));
     }
 
     @SuppressWarnings("unchecked")
     @PostMapping("/save")
     public ResponseEntity<ApiResponse<Map<String, Object>>> savePrices(@RequestBody Map<String, Object> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
         try {
             LocalDate priceDate = parseDate(String.valueOf(request.get("priceDate")));
             Object itemsObj = request.get("items");
             List<Map<String, Object>> items =
                     itemsObj instanceof List ? (List<Map<String, Object>>) itemsObj : List.of();
-            Map<String, Object> result = flowerPriceConfigService.savePrices(clientId, clientUsername, priceDate, items);
+            Map<String, Object> result = flowerPriceConfigService.savePrices(groupId, clientId, clientUsername, priceDate, items);
             int added = (int) result.get("added");
             int updated = (int) result.get("updated");
             return ResponseEntity.ok(ApiResponse.success(
@@ -63,13 +64,13 @@ public class FlowerPriceConfigController {
 
     @PutMapping("/update")
     public ResponseEntity<ApiResponse<Void>> updatePrice(@RequestBody Map<String, Object> request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
+        String clientUsername = GroupContext.getUsername();
         try {
             Long priceConfigId = request.get("priceConfigId") == null
                     ? null : Long.valueOf(String.valueOf(request.get("priceConfigId")));
             java.math.BigDecimal price = new java.math.BigDecimal(String.valueOf(request.get("price")));
-            flowerPriceConfigService.updatePrice(clientId, clientUsername, priceConfigId, price);
+            flowerPriceConfigService.updatePrice(groupId, clientUsername, priceConfigId, price);
             return ResponseEntity.ok(ApiResponse.success("Flower price updated successfully", null));
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Enter a valid positive price"));
@@ -80,9 +81,9 @@ public class FlowerPriceConfigController {
 
     @DeleteMapping
     public ResponseEntity<ApiResponse<Void>> deletePrice(@RequestParam Long priceConfigId) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         try {
-            flowerPriceConfigService.deletePrice(clientId, priceConfigId);
+            flowerPriceConfigService.deletePrice(groupId, priceConfigId);
             return ResponseEntity.ok(ApiResponse.success("Flower price deleted successfully", null));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
@@ -91,8 +92,8 @@ public class FlowerPriceConfigController {
 
     @GetMapping("/ticker")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTicker() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        return ResponseEntity.ok(ApiResponse.success("OK", flowerPriceConfigService.getTickerData(clientId)));
+        Long groupId = GroupContext.requireGroupId();
+        return ResponseEntity.ok(ApiResponse.success("OK", flowerPriceConfigService.getTickerData(groupId)));
     }
 
     @GetMapping("/history")
@@ -100,7 +101,7 @@ public class FlowerPriceConfigController {
             @RequestParam String flowerId,
             @RequestParam String fromDate,
             @RequestParam String toDate) {
-        Long clientId = SessionConfig.getCurrentClientId();
+        Long groupId = GroupContext.requireGroupId();
         try {
             LocalDate from = parseDate(fromDate);
             LocalDate to = parseDate(toDate);
@@ -108,7 +109,7 @@ public class FlowerPriceConfigController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("From and to dates are required"));
             }
             return ResponseEntity.ok(ApiResponse.success("OK",
-                    flowerPriceConfigService.getPriceHistory(clientId, flowerId, from, to)));
+                    flowerPriceConfigService.getPriceHistory(groupId, flowerId, from, to)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }

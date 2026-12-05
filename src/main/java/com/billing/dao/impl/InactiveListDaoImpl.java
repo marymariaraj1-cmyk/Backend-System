@@ -28,16 +28,16 @@ public class InactiveListDaoImpl implements InactiveListDao {
             "(COALESCE(SUM(CASE WHEN fl.LEDGER_ACTIVE = 'Y' THEN fl.CREDIT_AMT ELSE 0 END), 0) " +
             " - COALESCE(SUM(CASE WHEN fl.LEDGER_ACTIVE = 'Y' THEN fl.DEBIT_AMT ELSE 0 END), 0) " +
             " + COALESCE((SELECT ob.OPENING_BALANCE FROM BLOOMBUDDY_FARMER_OPENING_BALANCE ob " +
-            "             WHERE ob.CLIENT_ID = f.CLIENT_ID AND ob.FARMER_ID = f.FARMER_ID " +
+            "             WHERE ob.GROUP_ID = f.GROUP_ID AND ob.FARMER_ID = f.FARMER_ID " +
             "               AND EXISTS (SELECT 1 FROM BLOOMBUDDY_FARMER_LEDGER y " +
-            "                           WHERE y.CLIENT_ID = ob.CLIENT_ID AND y.FARMER_ID = ob.FARMER_ID " +
+            "                           WHERE y.GROUP_ID = ob.GROUP_ID AND y.FARMER_ID = ob.FARMER_ID " +
             "                             AND y.SALES_DATE = ob.OPENING_BALANCE_DATE AND y.LEDGER_ACTIVE = 'Y')), 0)) AS OUTSTANDING " +
             "FROM BLOOMBUDDY_FARMER_MASTER f " +
             "LEFT JOIN BLOOMBUDDY_FARMER_LEDGER fl " +
-            "  ON fl.CLIENT_ID = f.CLIENT_ID AND fl.FARMER_ID = f.FARMER_ID " +
-            "WHERE f.CLIENT_ID = ? " +
+            "  ON fl.GROUP_ID = f.GROUP_ID AND fl.FARMER_ID = f.FARMER_ID " +
+            "WHERE f.GROUP_ID = ? " +
             "  AND NOT EXISTS (SELECT 1 FROM BLOOMBUDDY_SALES s " +
-            "                  WHERE s.CLIENT_ID = f.CLIENT_ID AND s.FARMER_ID = f.FARMER_ID " +
+            "                  WHERE s.GROUP_ID = f.GROUP_ID AND s.FARMER_ID = f.FARMER_ID " +
             "                    AND s.SALES_DATE = ?) " +
             "GROUP BY f.FARMER_ID, f.FARMER_NAME " +
             "ORDER BY f.FARMER_NAME ASC";
@@ -47,16 +47,16 @@ public class InactiveListDaoImpl implements InactiveListDao {
             "(COALESCE(SUM(CASE WHEN bl.LEDGER_ACTIVE = 'Y' THEN bl.DEBIT_AMT ELSE 0 END), 0) " +
             " - COALESCE(SUM(CASE WHEN bl.LEDGER_ACTIVE = 'Y' THEN bl.CREDIT_AMT ELSE 0 END), 0) " +
             " + COALESCE((SELECT ob.OPENING_BALANCE FROM BLOOMBUDDY_BUYER_OPENING_BALANCE ob " +
-            "             WHERE ob.CLIENT_ID = b.CLIENT_ID AND ob.BUYER_ID = b.BUYER_ID " +
+            "             WHERE ob.GROUP_ID = b.GROUP_ID AND ob.BUYER_ID = b.BUYER_ID " +
             "               AND EXISTS (SELECT 1 FROM BLOOMBUDDY_BUYER_LEDGER y " +
-            "                           WHERE y.CLIENT_ID = ob.CLIENT_ID AND y.BUYER_ID = ob.BUYER_ID " +
+            "                           WHERE y.GROUP_ID = ob.GROUP_ID AND y.BUYER_ID = ob.BUYER_ID " +
             "                             AND y.SALES_DATE = ob.OPENING_BALANCE_DATE AND y.LEDGER_ACTIVE = 'Y')), 0)) AS OUTSTANDING " +
             "FROM BLOOMBUDDY_BUYER_MASTER b " +
             "LEFT JOIN BLOOMBUDDY_BUYER_LEDGER bl " +
-            "  ON bl.CLIENT_ID = b.CLIENT_ID AND bl.BUYER_ID = b.BUYER_ID " +
-            "WHERE b.CLIENT_ID = ? " +
+            "  ON bl.GROUP_ID = b.GROUP_ID AND bl.BUYER_ID = b.BUYER_ID " +
+            "WHERE b.GROUP_ID = ? " +
             "  AND NOT EXISTS (SELECT 1 FROM BLOOMBUDDY_SALES s " +
-            "                  WHERE s.CLIENT_ID = b.CLIENT_ID AND s.BUYER_ID = b.BUYER_ID " +
+            "                  WHERE s.GROUP_ID = b.GROUP_ID AND s.BUYER_ID = b.BUYER_ID " +
             "                    AND s.SALES_DATE = ?) " +
             "GROUP BY b.BUYER_ID, b.BUYER_NAME " +
             "ORDER BY b.BUYER_NAME ASC";
@@ -68,12 +68,12 @@ public class InactiveListDaoImpl implements InactiveListDao {
     }
 
     @Override
-    public List<Map<String, Object>> findInactiveFarmers(Long clientId, LocalDate date) {
-        logger.info("findInactiveFarmers: clientId={}, date={}", clientId, date);
+    public List<Map<String, Object>> findInactiveFarmers(Long groupId, LocalDate date) {
+        logger.info("findInactiveFarmers: groupId={}, date={}", groupId, date);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_INACTIVE_FARMERS)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(date));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -93,12 +93,12 @@ public class InactiveListDaoImpl implements InactiveListDao {
     }
 
     @Override
-    public List<Map<String, Object>> findInactiveBuyers(Long clientId, LocalDate date) {
-        logger.info("findInactiveBuyers: clientId={}, date={}", clientId, date);
+    public List<Map<String, Object>> findInactiveBuyers(Long groupId, LocalDate date) {
+        logger.info("findInactiveBuyers: groupId={}, date={}", groupId, date);
         List<Map<String, Object>> results = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_INACTIVE_BUYERS)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(date));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {

@@ -37,7 +37,7 @@ public class FarmerLedgerController {
     }
 
     @GetMapping("/farmer-ledger-detail/data")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getFarmerLedgerDetail(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getFarmerLedgerDetail(
             @RequestParam String farmerId,
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate,
@@ -53,23 +53,23 @@ public class FarmerLedgerController {
                 if (from.isAfter(to)) {
                     return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
                 }
-                List<Map<String, Object>> rows = farmerLedgerReportService.getFarmerLedgerReportDetail(
+                Map<String, Object> detail = farmerLedgerReportService.getFarmerLedgerReportDetail(
                         groupId, farmerId, from, to);
-                return ResponseEntity.ok(ApiResponse.success("OK", rows));
+                return ResponseEntity.ok(ApiResponse.success("OK", detail));
             }
             if (fromDate == null || fromDate.isBlank() || toDate == null || toDate.isBlank()) {
-                List<Map<String, Object>> allRows = farmerLedgerReportService.getFarmerLedgerDetailAll(
+                Map<String, Object> detail = farmerLedgerReportService.getFarmerLedgerDetailAll(
                         groupId, farmerId);
-                return ResponseEntity.ok(ApiResponse.success("OK", allRows));
+                return ResponseEntity.ok(ApiResponse.success("OK", detail));
             }
             LocalDate from = LocalDate.parse(fromDate);
             LocalDate to = LocalDate.parse(toDate);
             if (from.isAfter(to)) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
             }
-            List<Map<String, Object>> rows = farmerLedgerReportService.getFarmerLedgerDetail(
+            Map<String, Object> detail = farmerLedgerReportService.getFarmerLedgerDetail(
                     groupId, farmerId, from, to);
-            return ResponseEntity.ok(ApiResponse.success("OK", rows));
+            return ResponseEntity.ok(ApiResponse.success("OK", detail));
         } catch (Exception e) {
             logger.error("getFarmerLedgerDetail: error", e);
             return ResponseEntity.status(500).body(ApiResponse.error("Failed to fetch farmer ledger detail"));

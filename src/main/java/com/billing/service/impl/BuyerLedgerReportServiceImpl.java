@@ -33,33 +33,38 @@ public class BuyerLedgerReportServiceImpl implements BuyerLedgerReportService {
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerLedgerDetail(Long groupId, String buyerId,
-                                                          LocalDate fromDate, LocalDate toDate) {
+    public Map<String, Object> getBuyerLedgerDetail(Long groupId, String buyerId,
+                                                    LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(groupId, buyerId);
         return buildDetail(rows, groupId, buyerId, true, fromDate, toDate);
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerLedgerDetailAll(Long groupId, String buyerId) {
+    public Map<String, Object> getBuyerLedgerDetailAll(Long groupId, String buyerId) {
         List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(groupId, buyerId);
         return buildDetail(rows, groupId, buyerId, false, null, null);
     }
 
     @Override
-    public List<Map<String, Object>> getBuyerLedgerReportDetail(Long groupId, String buyerId,
-                                                                LocalDate fromDate, LocalDate toDate) {
+    public Map<String, Object> getBuyerLedgerReportDetail(Long groupId, String buyerId,
+                                                          LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> rows = buyerLedgerReportDao.findAll(groupId, buyerId);
         return buildDetail(rows, groupId, buyerId, false, fromDate, toDate);
     }
 
-    private List<Map<String, Object>> buildDetail(List<Map<String, Object>> rows, Long groupId, String buyerId,
-                                                  boolean activeOnly, LocalDate fromDate, LocalDate toDate) {
+    private Map<String, Object> buildDetail(List<Map<String, Object>> rows, Long groupId, String buyerId,
+                                            boolean activeOnly, LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> result = new ArrayList<>();
         BigDecimal obValue = buyerLedgerReportDao.findConfiguredOpeningBalance(groupId, buyerId);
         LocalDate obDate = buyerLedgerReportDao.findConfiguredOpeningBalanceDate(groupId, buyerId);
         BigDecimal running = BigDecimal.ZERO;
         BigDecimal activeRunning = BigDecimal.ZERO;
         boolean haveActive = false;
+        // Opening of the first row of the displayed set, and the closing carried
+        // into the set when it has no rows (empty period).
+        BigDecimal setOpening = null;
+        BigDecimal earlierClosing = null;
+        boolean haveEarlier = false;
         for (Map<String, Object> row : rows) {
             LocalDate date = LocalDate.parse((String) row.get("salesDate"));
             boolean active = row.get("ledgerActive") == null
@@ -82,6 +87,9 @@ public class BuyerLedgerReportServiceImpl implements BuyerLedgerReportService {
             boolean inRange = (fromDate == null || !date.isBefore(fromDate))
                     && (toDate == null || !date.isAfter(toDate));
             if (inRange && (!activeOnly || active)) {
+                if (setOpening == null) {
+                    setOpening = opening;
+                }
                 Map<String, Object> out = new LinkedHashMap<>();
                 out.put("salesDate", row.get("salesDate"));
                 out.put("openingBalance", RoundOffUtil.round(opening));
@@ -91,6 +99,11 @@ public class BuyerLedgerReportServiceImpl implements BuyerLedgerReportService {
                 out.put("closingBalance", closing);
                 out.put("ledgerActive", row.get("ledgerActive"));
                 result.add(out);
+            } else if (fromDate != null && date.isBefore(fromDate)) {
+                // Carried balance for an empty period: closing of the latest
+                // earlier row, using the same walk as every other closing.
+                earlierClosing = closing;
+                haveEarlier = true;
             }
             running = closing;
             if (active) {
@@ -98,7 +111,21 @@ public class BuyerLedgerReportServiceImpl implements BuyerLedgerReportService {
                 haveActive = true;
             }
         }
-        return result;
+        BigDecimal openingForSet;
+        if (setOpening != null) {
+            openingForSet = setOpening;
+        } else if (haveEarlier) {
+            openingForSet = earlierClosing;
+        } else if (obValue != null) {
+            // No ledger rows at all: the configured opening balance is the balance.
+            openingForSet = obValue;
+        } else {
+            openingForSet = BigDecimal.ZERO;
+        }
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("rows", result);
+        response.put("openingBalance", RoundOffUtil.round(openingForSet));
+        return response;
     }
 
     private BigDecimal toDecimal(Object value) {

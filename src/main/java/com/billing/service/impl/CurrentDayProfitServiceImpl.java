@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -21,14 +22,14 @@ public class CurrentDayProfitServiceImpl implements CurrentDayProfitService {
     }
 
     @Override
-    public List<Map<String, Object>> getTodaySummary(Long groupId) {
-        logger.info("getTodaySummary: groupId={}", groupId);
-        return currentDayProfitDao.findTodaySummary(groupId);
+    public List<Map<String, Object>> getSummary(Long groupId, LocalDate from, LocalDate to) {
+        logger.info("getSummary: groupId={}, from={}, to={}", groupId, from, to);
+        return currentDayProfitDao.findSummary(groupId, from, to);
     }
 
     @Override
-    public List<Map<String, Object>> getTodaySales(Long groupId, String farmerId) {
-        logger.info("getTodaySales: groupId={}, farmerId={}", groupId, farmerId);
-        return currentDayProfitDao.findTodaySales(groupId, farmerId);
+    public List<Map<String, Object>> getSalesDetails(Long groupId, String farmerId, LocalDate from, LocalDate to) {
+        logger.info("getSalesDetails: groupId={}, farmerId={}, from={}, to={}", groupId, farmerId, from, to);
+        return currentDayProfitDao.findSalesDetails(groupId, farmerId, from, to);
     }
 }

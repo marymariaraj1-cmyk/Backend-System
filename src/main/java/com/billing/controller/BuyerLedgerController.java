@@ -55,7 +55,7 @@ public class BuyerLedgerController {
     }
 
     @GetMapping("/buyer-ledger-detail/data")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getBuyerLedgerDetail(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getBuyerLedgerDetail(
             @RequestParam String buyerId,
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate,
@@ -71,23 +71,23 @@ public class BuyerLedgerController {
                 if (from.isAfter(to)) {
                     return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
                 }
-                List<Map<String, Object>> rows = buyerLedgerReportService.getBuyerLedgerReportDetail(
+                Map<String, Object> detail = buyerLedgerReportService.getBuyerLedgerReportDetail(
                         groupId, buyerId, from, to);
-                return ResponseEntity.ok(ApiResponse.success("OK", rows));
+                return ResponseEntity.ok(ApiResponse.success("OK", detail));
             }
             if (fromDate == null || fromDate.isBlank() || toDate == null || toDate.isBlank()) {
-                List<Map<String, Object>> allRows = buyerLedgerReportService.getBuyerLedgerDetailAll(
+                Map<String, Object> detail = buyerLedgerReportService.getBuyerLedgerDetailAll(
                         groupId, buyerId);
-                return ResponseEntity.ok(ApiResponse.success("OK", allRows));
+                return ResponseEntity.ok(ApiResponse.success("OK", detail));
             }
             LocalDate from = LocalDate.parse(fromDate);
             LocalDate to = LocalDate.parse(toDate);
             if (from.isAfter(to)) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("From date must not be after To date"));
             }
-            List<Map<String, Object>> rows = buyerLedgerReportService.getBuyerLedgerDetail(
+            Map<String, Object> detail = buyerLedgerReportService.getBuyerLedgerDetail(
                     groupId, buyerId, from, to);
-            return ResponseEntity.ok(ApiResponse.success("OK", rows));
+            return ResponseEntity.ok(ApiResponse.success("OK", detail));
         } catch (Exception e) {
             logger.error("getBuyerLedgerDetail: error", e);
             return ResponseEntity.status(500).body(ApiResponse.error("Failed to fetch buyer ledger detail"));

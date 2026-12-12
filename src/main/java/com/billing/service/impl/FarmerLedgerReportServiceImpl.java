@@ -33,33 +33,38 @@ public class FarmerLedgerReportServiceImpl implements FarmerLedgerReportService 
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerLedgerDetail(Long groupId, String farmerId,
-                                                           LocalDate fromDate, LocalDate toDate) {
+    public Map<String, Object> getFarmerLedgerDetail(Long groupId, String farmerId,
+                                                     LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(groupId, farmerId);
         return buildDetail(rows, groupId, farmerId, true, fromDate, toDate);
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerLedgerDetailAll(Long groupId, String farmerId) {
+    public Map<String, Object> getFarmerLedgerDetailAll(Long groupId, String farmerId) {
         List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(groupId, farmerId);
         return buildDetail(rows, groupId, farmerId, false, null, null);
     }
 
     @Override
-    public List<Map<String, Object>> getFarmerLedgerReportDetail(Long groupId, String farmerId,
-                                                                 LocalDate fromDate, LocalDate toDate) {
+    public Map<String, Object> getFarmerLedgerReportDetail(Long groupId, String farmerId,
+                                                           LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> rows = farmerLedgerReportDao.findAll(groupId, farmerId);
         return buildDetail(rows, groupId, farmerId, false, fromDate, toDate);
     }
 
-    private List<Map<String, Object>> buildDetail(List<Map<String, Object>> rows, Long groupId, String farmerId,
-                                                  boolean activeOnly, LocalDate fromDate, LocalDate toDate) {
+    private Map<String, Object> buildDetail(List<Map<String, Object>> rows, Long groupId, String farmerId,
+                                            boolean activeOnly, LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> result = new ArrayList<>();
         BigDecimal obValue = farmerLedgerReportDao.findConfiguredOpeningBalance(groupId, farmerId);
         LocalDate obDate = farmerLedgerReportDao.findConfiguredOpeningBalanceDate(groupId, farmerId);
         BigDecimal running = BigDecimal.ZERO;
         BigDecimal activeRunning = BigDecimal.ZERO;
         boolean haveActive = false;
+        // Opening of the first row of the displayed set, and the closing carried
+        // into the set when it has no rows (empty period).
+        BigDecimal setOpening = null;
+        BigDecimal earlierClosing = null;
+        boolean haveEarlier = false;
         for (Map<String, Object> row : rows) {
             LocalDate date = LocalDate.parse((String) row.get("salesDate"));
             boolean active = row.get("ledgerActive") == null
@@ -81,6 +86,9 @@ public class FarmerLedgerReportServiceImpl implements FarmerLedgerReportService 
             boolean inRange = (fromDate == null || !date.isBefore(fromDate))
                     && (toDate == null || !date.isAfter(toDate));
             if (inRange && (!activeOnly || active)) {
+                if (setOpening == null) {
+                    setOpening = opening;
+                }
                 Map<String, Object> out = new LinkedHashMap<>();
                 out.put("salesDate", row.get("salesDate"));
                 out.put("openingBalance", RoundOffUtil.round(opening));
@@ -90,6 +98,11 @@ public class FarmerLedgerReportServiceImpl implements FarmerLedgerReportService 
                 out.put("ledgerActive", row.get("ledgerActive"));
                 out.put("salesIds", row.get("salesIds"));
                 result.add(out);
+            } else if (fromDate != null && date.isBefore(fromDate)) {
+                // Carried balance for an empty period: closing of the latest
+                // earlier row, using the same walk as every other closing.
+                earlierClosing = closing;
+                haveEarlier = true;
             }
             running = closing;
             if (active) {
@@ -97,7 +110,21 @@ public class FarmerLedgerReportServiceImpl implements FarmerLedgerReportService 
                 haveActive = true;
             }
         }
-        return result;
+        BigDecimal openingForSet;
+        if (setOpening != null) {
+            openingForSet = setOpening;
+        } else if (haveEarlier) {
+            openingForSet = earlierClosing;
+        } else if (obValue != null) {
+            // No ledger rows at all: the configured opening balance is the balance.
+            openingForSet = obValue;
+        } else {
+            openingForSet = BigDecimal.ZERO;
+        }
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("rows", result);
+        response.put("openingBalance", RoundOffUtil.round(openingForSet));
+        return response;
     }
 
     private BigDecimal toDecimal(Object value) {

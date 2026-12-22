@@ -92,7 +92,15 @@ public class FlowerPriceConfigController {
 
     @GetMapping("/ticker")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTicker() {
-        Long groupId = GroupContext.requireGroupId();
+        Long groupId = GroupContext.getGroupId();
+        if (groupId == null || groupId <= 0L) {
+            // Ticker is an optional header widget. A missing application session
+            // (for example a logout or session expiry racing this background
+            // refresh) must not surface as an unhandled 500 in the live log.
+            logger.warn("getTicker: no group in session (user={}), returning empty ticker",
+                    GroupContext.getUsername());
+            return ResponseEntity.ok(ApiResponse.success("OK", List.of()));
+        }
         return ResponseEntity.ok(ApiResponse.success("OK", flowerPriceConfigService.getTickerData(groupId)));
     }
 

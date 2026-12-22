@@ -6,6 +6,8 @@ import com.billing.dao.FarmerTransactionDao;
 import com.billing.dao.OpeningBalanceConfigDao;
 import com.billing.entity.FarmerLedger;
 import com.billing.entity.FarmerTransaction;
+import com.billing.mail.LedgerUpdatedEvent;
+import com.billing.mail.MailOutbox;
 import com.billing.service.FarmerAccountCheckService;
 import com.billing.service.LedgerSettlementService;
 import com.billing.util.RoundOffUtil;
@@ -18,6 +20,7 @@ import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,19 +38,22 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
     private final OpeningBalanceConfigDao openingBalanceConfigDao;
     private final LedgerSettlementService ledgerSettlementService;
     private final FarmerTransactionDao farmerTransactionDao;
+    private final MailOutbox mailOutbox;
 
     public FarmerAccountCheckServiceImpl(DataSource dataSource,
                                           FarmerLedgerDao farmerLedgerDao,
                                           FarmerLedgerReportDao farmerLedgerReportDao,
                                           OpeningBalanceConfigDao openingBalanceConfigDao,
                                           LedgerSettlementService ledgerSettlementService,
-                                          FarmerTransactionDao farmerTransactionDao) {
+                                          FarmerTransactionDao farmerTransactionDao,
+                                          MailOutbox mailOutbox) {
         this.dataSource = dataSource;
         this.farmerLedgerDao = farmerLedgerDao;
         this.farmerLedgerReportDao = farmerLedgerReportDao;
         this.openingBalanceConfigDao = openingBalanceConfigDao;
         this.ledgerSettlementService = ledgerSettlementService;
         this.farmerTransactionDao = farmerTransactionDao;
+        this.mailOutbox = mailOutbox;
     }
 
     @Override
@@ -213,6 +219,7 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
 
             conn.commit();
             logger.info("commitDebitWrite: committed for farmerId={}, date={}", farmerId, today);
+            publishLedgerUpdated(clientId, farmerId, farmerName, today, finalAmount);
         } catch (Exception e) {
             logger.error("commitDebitWrite: transaction failed, rolling back", e);
             if (conn != null) {
@@ -244,6 +251,27 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         logger.info("deactivateSameDayRealRow: deactivating same-day real ledger row for farmerId={}, date={}", farmerId, today);
         farmerLedgerDao.deactivateLedgerRows(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
         farmerLedgerDao.mergeDeactivatedRows(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
+    }
+
+    private void publishLedgerUpdated(Long clientId, String farmerId, String farmerName,
+                                      LocalDate postedDate, BigDecimal finalAmount) {
+        try {
+            String direction = finalAmount.signum() > 0
+                    ? LedgerUpdatedEvent.DIRECTION_CREDIT
+                    : LedgerUpdatedEvent.DIRECTION_DEBIT;
+            mailOutbox.publishLedgerUpdated(new LedgerUpdatedEvent(
+                    com.billing.config.GroupContext.getGroupId(),
+                    clientId,
+                    farmerId,
+                    farmerName,
+                    postedDate,
+                    finalAmount.abs(),
+                    direction,
+                    LocalDateTime.now()));
+        } catch (Throwable t) {
+            logger.warn("publishLedgerUpdated: mail event skipped for farmerId={}: {}",
+                    farmerId, t.toString());
+        }
     }
 
     private void insertAccountCheckTransaction(Long clientId, String clientUsername, String farmerId, String farmerName,

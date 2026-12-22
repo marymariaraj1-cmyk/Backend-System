@@ -4,6 +4,7 @@ import com.billing.security.JsonAccessDeniedHandler;
 import com.billing.security.JsonAuthenticationEntryPoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -38,6 +39,8 @@ public class SecurityConfig {
                 .requestMatchers("/", "/index.html", "/*.js", "/*.css", "/*.ico", "/*.png", "/*.svg",
                         "/*.webmanifest", "/*.json", "/*.txt", "/assets/**", "/favicon.ico").permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/i18n/**", "/error").permitAll()
+                // Bluetooth Print: phone app downloads the job/image without a session (token is the auth).
+                .requestMatchers(HttpMethod.GET, "/api/bt-print/*", "/api/bt-print/*/img/*").permitAll()
                 .requestMatchers("/api/clients/**", "/api/groups/**").hasRole("ADMIN")
                 .requestMatchers("/api/**").hasRole("USER")
                 .anyRequest().permitAll())

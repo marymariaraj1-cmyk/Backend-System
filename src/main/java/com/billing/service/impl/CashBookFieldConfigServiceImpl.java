@@ -4,7 +4,6 @@ import com.billing.dao.CashBookFieldConfigDao;
 import com.billing.dto.CashBookFieldConfigRequest;
 import com.billing.dto.ManualAmountEntry;
 import com.billing.entity.CashBookFieldConfig;
-import com.billing.exception.FieldInUseException;
 import com.billing.service.CashBookFieldConfigService;
 import com.billing.util.ManualValuesUtil;
 import com.billing.util.SalesUtil;
@@ -17,7 +16,6 @@ import java.sql.Connection;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -122,6 +120,12 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
         });
     }
 
+    /**
+     * Deletes a manual field from the configuration. Deletion is always allowed:
+     * the field disappears from new Daily Cash Books immediately, while already
+     * saved dates keep their stored {@code Label=Amount} snapshot until the user
+     * recalculates that date and saves it again.
+     */
     @Override
     public void delete(Long groupId, Long fieldConfigId) {
         if (fieldConfigId == null) {
@@ -132,15 +136,12 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
             if (existing == null) {
                 throw new IllegalArgumentException("Field not found for this group");
             }
-            List<LocalDate> usedDates = collectUsedDates(groupId, conn, existing.getFieldType(),
-                    existing.getFieldLabel());
-            if (!usedDates.isEmpty()) {
-                throw new FieldInUseException(buildDeleteGuardMessage(existing.getFieldLabel(), usedDates));
-            }
             int deleted = configDao.deleteByIdAndGroupId(fieldConfigId, groupId, conn);
             if (deleted == 0) {
                 throw new IllegalArgumentException("Field not found for this group");
             }
+            logger.info("delete: removed field {} ({}) from future cash books",
+                    existing.getFieldLabel(), existing.getFieldType());
             return null;
         });
     }
@@ -194,20 +195,6 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
         }
     }
 
-    private List<LocalDate> collectUsedDates(Long groupId, Connection conn, String type, String label) {
-        List<LocalDate> dates = new ArrayList<>();
-        List<Map<String, Object>> rows = configDao.findManualValueRowsByGroup(groupId, conn);
-        String targetColumn = "DEBIT".equals(type) ? "manualDebitValues" : "manualCreditValues";
-        for (Map<String, Object> row : rows) {
-            String values = (String) row.get(targetColumn);
-            if (values != null && ManualValuesUtil.isUsed(values, label)) {
-                dates.add((LocalDate) row.get("bookDate"));
-            }
-        }
-        dates.sort(Comparator.reverseOrder());
-        return dates;
-    }
-
     private Map<String, Object> toMap(CashBookFieldConfig config, boolean inUse, List<LocalDate> dates) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("fieldConfigId", config.getFieldConfigId());
@@ -251,30 +238,6 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
             throw new IllegalArgumentException("Tamil label must be at most 100 characters");
         }
         return trimmed;
-    }
-
-    private String buildDeleteGuardMessage(String label, List<LocalDate> dates) {
-        StringBuilder message = new StringBuilder("Cannot delete '").append(label).append("'.");
-        if (!dates.isEmpty()) {
-            StringBuilder listed = new StringBuilder();
-            int shown = Math.min(dates.size(), 5);
-            for (int i = 0; i < shown; i++) {
-                if (listed.length() > 0) {
-                    listed.append(", ");
-                }
-                listed.append(DATE_FORMAT.format(dates.get(i)));
-            }
-            message.append(" It has saved amounts on ").append(listed);
-            if (dates.size() > shown) {
-                message.append(" (and ").append(dates.size() - shown).append(" more)");
-            }
-            message.append(".");
-        } else {
-            message.append(" It has saved amounts on past entries.");
-        }
-        message.append(" Set the amount to 0 or blank and save on the Daily Cash Book first.");
-        message.append(" Past dates can be edited after clicking Recalculate Live Data on the Daily Cash Book.");
-        return message.toString();
     }
 
     private <T> T withTransaction(Function<Connection, T> action) {

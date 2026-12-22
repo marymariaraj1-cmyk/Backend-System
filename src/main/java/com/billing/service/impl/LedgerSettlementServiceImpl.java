@@ -5,6 +5,8 @@ import com.billing.dao.FarmerLedgerDao;
 import com.billing.dao.OpeningBalanceConfigDao;
 import com.billing.entity.BuyerLedger;
 import com.billing.entity.FarmerLedger;
+import com.billing.mail.LedgerClosedEvent;
+import com.billing.mail.MailOutbox;
 import com.billing.service.LedgerSettlementService;
 import com.billing.util.RoundOffUtil;
 import org.slf4j.Logger;
@@ -14,9 +16,13 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class LedgerSettlementServiceImpl implements LedgerSettlementService {
@@ -28,13 +34,16 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
     private final FarmerLedgerDao farmerLedgerDao;
     private final BuyerLedgerDao buyerLedgerDao;
     private final OpeningBalanceConfigDao openingBalanceConfigDao;
+    private final MailOutbox mailOutbox;
 
     public LedgerSettlementServiceImpl(FarmerLedgerDao farmerLedgerDao,
                                        BuyerLedgerDao buyerLedgerDao,
-                                       OpeningBalanceConfigDao openingBalanceConfigDao) {
+                                       OpeningBalanceConfigDao openingBalanceConfigDao,
+                                       MailOutbox mailOutbox) {
         this.farmerLedgerDao = farmerLedgerDao;
         this.buyerLedgerDao = buyerLedgerDao;
         this.openingBalanceConfigDao = openingBalanceConfigDao;
+        this.mailOutbox = mailOutbox;
     }
 
     @Override
@@ -52,6 +61,7 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
             farmerLedgerDao.mergeDeactivatedRows(groupId, farmerId, result.zeroDate, conn);
             stampFarmerOpenings(groupId, farmerId, result, conn);
             openingBalanceConfigDao.clearFarmerOpeningBalance(groupId, farmerId, conn);
+            publishFarmerClosed(groupId, farmerId, result.zeroDate, rows, result, false);
         }
     }
 
@@ -70,6 +80,9 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
         farmerLedgerDao.mergeDeactivatedRows(groupId, farmerId, inactivationDate, conn);
         stampFarmerOpenings(groupId, farmerId, result, conn);
         openingBalanceConfigDao.clearFarmerOpeningBalance(groupId, farmerId, conn);
+        if (hasActiveHistoryBefore(rows, writtenDate)) {
+            publishFarmerClosed(groupId, farmerId, writtenDate, rows, result, true);
+        }
     }
 
     @Override
@@ -87,6 +100,7 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
             buyerLedgerDao.mergeDeactivatedRows(groupId, buyerId, result.zeroDate, conn);
             stampBuyerOpenings(groupId, buyerId, result, conn);
             openingBalanceConfigDao.clearBuyerOpeningBalance(groupId, buyerId, conn);
+            publishBuyerClosed(groupId, buyerId, result.zeroDate, rows, result);
         }
     }
 
@@ -179,6 +193,192 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
     private boolean isActive(String ledgerActive) {
         return ledgerActive == null || "Y".equalsIgnoreCase(ledgerActive.trim());
     }
+
+    // ------------------------------------------------------------------
+    // Mail notification hooks (publish only; never throw)
+    // ------------------------------------------------------------------
+
+    private boolean hasActiveHistoryBefore(List<FarmerLedger> rows, LocalDate date) {
+        for (FarmerLedger row : rows) {
+            if (isActive(row.getLedgerActive()) && row.getSalesDate() != null
+                    && row.getSalesDate().isBefore(date)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void publishFarmerClosed(Long groupId, String farmerId, LocalDate closureDate,
+                                     List<FarmerLedger> rows, SettleResult result, boolean accountCheck) {
+        try {
+            List<FarmerLedger> closureRows = new ArrayList<>();
+            for (FarmerLedger row : rows) {
+                if (isActive(row.getLedgerActive()) && row.getSalesDate() != null
+                        && !row.getSalesDate().isAfter(closureDate)) {
+                    closureRows.add(row);
+                }
+            }
+            if (closureRows.isEmpty()) {
+                return;
+            }
+
+            LocalDate periodStart = closureRows.get(0).getSalesDate();
+            BigDecimal opening = result.openings.getOrDefault(periodStart, ZERO);
+            BigDecimal debit = ZERO;
+            BigDecimal credit = ZERO;
+            String partyName = null;
+            Long clientId = null;
+            SalesIdCollector salesIds = new SalesIdCollector();
+            for (FarmerLedger row : closureRows) {
+                debit = debit.add(nvl(row.getDebitAmt()));
+                credit = credit.add(nvl(row.getCreditAmt()));
+                if (partyName == null) {
+                    partyName = row.getFarmerName();
+                }
+                if (clientId == null) {
+                    clientId = row.getClientId();
+                }
+                salesIds.add(row.getSalesIds());
+            }
+            if (clientId == null) {
+                clientId = com.billing.config.GroupContext.getClientId();
+            }
+            String reason = accountCheck
+                    ? LedgerClosedEvent.REASON_ACCOUNT_CHECK
+                    : (credit.compareTo(debit) == 0
+                            ? LedgerClosedEvent.REASON_FARMER_BALANCE_ZERO
+                            : LedgerClosedEvent.REASON_BALANCE_ZERO);
+
+            mailOutbox.publishLedgerClosed(LedgerClosedEvent.builder()
+                    .groupId(groupId)
+                    .clientId(clientId)
+                    .ledgerType(LedgerClosedEvent.TYPE_FARMER)
+                    .partyId(farmerId)
+                    .partyName(partyName)
+                    .periodStart(periodStart)
+                    .periodEnd(closureDate)
+                    .closureDate(closureDate)
+                    .occurredAt(LocalDateTime.now())
+                    .openingBalance(opening)
+                    .totalDebit(debit)
+                    .totalCredit(credit)
+                    .discount(ZERO)
+                    .finalBalance(ZERO)
+                    .reasonCode(reason)
+                    .salesIds(salesIds.getIds())
+                    .salesIdCount(salesIds.getCount())
+                    .build());
+        } catch (Throwable t) {
+            logger.warn("publishFarmerClosed: mail event skipped for farmerId={}: {}", farmerId, t.toString());
+        }
+    }
+
+    private void publishBuyerClosed(Long groupId, String buyerId, LocalDate closureDate,
+                                    List<BuyerLedger> rows, SettleResult result) {
+        try {
+            List<BuyerLedger> closureRows = new ArrayList<>();
+            for (BuyerLedger row : rows) {
+                if (isActive(row.getLedgerActive()) && row.getSalesDate() != null
+                        && !row.getSalesDate().isAfter(closureDate)) {
+                    closureRows.add(row);
+                }
+            }
+            if (closureRows.isEmpty()) {
+                return;
+            }
+
+            LocalDate periodStart = closureRows.get(0).getSalesDate();
+            BigDecimal opening = result.openings.getOrDefault(periodStart, ZERO);
+            BigDecimal debit = ZERO;
+            BigDecimal credit = ZERO;
+            BigDecimal discount = ZERO;
+            String partyName = null;
+            Long clientId = null;
+            SalesIdCollector salesIds = new SalesIdCollector();
+            for (BuyerLedger row : closureRows) {
+                debit = debit.add(nvl(row.getDebitAmt()));
+                credit = credit.add(nvl(row.getCreditAmt()));
+                discount = discount.add(nvl(row.getDisAmt()));
+                if (partyName == null) {
+                    partyName = row.getBuyerName();
+                }
+                if (clientId == null) {
+                    clientId = row.getClientId();
+                }
+                salesIds.add(row.getSalesIds());
+            }
+            if (clientId == null) {
+                clientId = com.billing.config.GroupContext.getClientId();
+            }
+            String reason = debit.compareTo(credit) == 0
+                    ? LedgerClosedEvent.REASON_BUYER_BALANCE_ZERO
+                    : LedgerClosedEvent.REASON_BALANCE_ZERO;
+
+            mailOutbox.publishLedgerClosed(LedgerClosedEvent.builder()
+                    .groupId(groupId)
+                    .clientId(clientId)
+                    .ledgerType(LedgerClosedEvent.TYPE_BUYER)
+                    .partyId(buyerId)
+                    .partyName(partyName)
+                    .periodStart(periodStart)
+                    .periodEnd(closureDate)
+                    .closureDate(closureDate)
+                    .occurredAt(LocalDateTime.now())
+                    .openingBalance(opening)
+                    .totalDebit(debit)
+                    .totalCredit(credit)
+                    .discount(discount)
+                    .finalBalance(ZERO)
+                    .reasonCode(reason)
+                    .salesIds(salesIds.getIds())
+                    .salesIdCount(salesIds.getCount())
+                    .build());
+        } catch (Throwable t) {
+            logger.warn("publishBuyerClosed: mail event skipped for buyerId={}: {}", buyerId, t.toString());
+        }
+    }
+
+    private BigDecimal nvl(BigDecimal value) {
+        return value == null ? ZERO : value;
+    }
+
+    private static class SalesIdCollector {
+        private static final int MAX_IDS = 100;
+
+        private final List<Long> ids = new ArrayList<>();
+        private final Set<Long> seen = new HashSet<>();
+        private int count;
+
+        private void add(String raw) {
+            if (raw == null) {
+                return;
+            }
+            for (String part : raw.split(",")) {
+                String value = part.trim();
+                if (value.isEmpty() || "0".equals(value)) {
+                    continue;
+                }
+                try {
+                    long id = Long.parseLong(value);
+                    count++;
+                    if (ids.size() < MAX_IDS && seen.add(id)) {
+                        ids.add(id);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // ignore malformed sales ids
+                }
+            }
+        }
+
+        private List<Long> getIds() {
+            return ids;
+        }
+
+        private int getCount() {
+            return count;
+        }
+    }
+
 
     private static class SettleResult {
         private final LocalDate zeroDate;

@@ -3,6 +3,8 @@ package com.billing.service.impl;
 import com.billing.dao.DailyCashBookDao;
 import com.billing.dto.DailyCashBookSaveRequest;
 import com.billing.dto.ManualAmountEntry;
+import com.billing.mail.CashBookSavedEvent;
+import com.billing.mail.MailOutbox;
 import com.billing.service.DailyCashBookService;
 import com.billing.util.ManualValuesUtil;
 import com.billing.util.RoundOffUtil;
@@ -15,6 +17,7 @@ import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,10 +30,13 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
 
     private final DataSource dataSource;
     private final DailyCashBookDao dailyCashBookDao;
+    private final MailOutbox mailOutbox;
 
-    public DailyCashBookServiceImpl(DataSource dataSource, DailyCashBookDao dailyCashBookDao) {
+    public DailyCashBookServiceImpl(DataSource dataSource, DailyCashBookDao dailyCashBookDao,
+                                    MailOutbox mailOutbox) {
         this.dataSource = dataSource;
         this.dailyCashBookDao = dailyCashBookDao;
+        this.mailOutbox = mailOutbox;
     }
 
     @Override
@@ -153,6 +159,15 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
         }
         logger.info("saveBook: groupId={}, clientId={}, bookDate={}", groupId, clientId, bookDate);
 
+        // Used only for the notification subject: true when a header for this date
+        // already existed, i.e. this save updates the book instead of creating it.
+        boolean updated = false;
+        try {
+            updated = dailyCashBookDao.findHeaderByGroupAndDate(groupId, bookDate) != null;
+        } catch (Throwable t) {
+            logger.warn("saveBook: could not determine if this is an update: {}", t.toString());
+        }
+
         // Snapshot live system values at save time - never trust client-supplied block totals.
         Map<String, Object> blocks = computeBlocks(groupId, bookDate);
         BigDecimal buyerPurchaseTotal = (BigDecimal) blocks.get("buyerPurchaseTotal");
@@ -248,7 +263,18 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
                 }
             }
         }
-        return loadBook(groupId, bookDate);
+        Map<String, Object> saved = loadBook(groupId, bookDate);
+        publishCashBookSaved(groupId, clientId, bookDate, updated);
+        return saved;
+    }
+
+    private void publishCashBookSaved(Long groupId, Long clientId, LocalDate bookDate, boolean updated) {
+        try {
+            mailOutbox.publishCashBookSaved(
+                    new CashBookSavedEvent(groupId, clientId, bookDate, updated, LocalDateTime.now()));
+        } catch (Throwable t) {
+            logger.warn("saveBook: cash book mail event skipped: {}", t.toString());
+        }
     }
 
     private BigDecimal sumList(List<Map<String, Object>> rows) {

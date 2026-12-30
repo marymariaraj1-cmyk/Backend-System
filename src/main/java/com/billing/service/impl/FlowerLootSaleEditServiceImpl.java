@@ -6,12 +6,14 @@ import com.billing.dao.FarmerLedgerDao;
 import com.billing.dao.FarmerMasterDao;
 import com.billing.dao.FlowerLootSaleEditDao;
 import com.billing.dao.FlowerMasterDao;
+import com.billing.dao.SalesDao;
 import com.billing.dao.SalesEditDao;
 import com.billing.dao.SalesTotalSummaryDao;
 import com.billing.dto.FlowerLootSaleEditRequestDto;
 import com.billing.dto.FlowerLootSaleEditRowDto;
 import com.billing.entity.BuyerLedger;
 import com.billing.entity.FarmerLedger;
+import com.billing.entity.Sales;
 import com.billing.service.FarmerCommissionConfigService;
 import com.billing.service.FlowerLootSaleEditService;
 import com.billing.service.LedgerSettlementService;
@@ -60,6 +62,7 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
     private final BuyerMasterDao buyerMasterDao;
     private final FarmerLedgerDao farmerLedgerDao;
     private final BuyerLedgerDao buyerLedgerDao;
+    private final SalesDao salesDao;
     private final SalesEditDao salesEditDao;
     private final SalesTotalSummaryDao salesTotalSummaryDao;
     private final FlowerLootSaleEditDao flowerLootSaleEditDao;
@@ -73,6 +76,7 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                                          BuyerMasterDao buyerMasterDao,
                                          FarmerLedgerDao farmerLedgerDao,
                                          BuyerLedgerDao buyerLedgerDao,
+                                         SalesDao salesDao,
                                          SalesEditDao salesEditDao,
                                          SalesTotalSummaryDao salesTotalSummaryDao,
                                          FlowerLootSaleEditDao flowerLootSaleEditDao,
@@ -84,6 +88,7 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
         this.buyerMasterDao = buyerMasterDao;
         this.farmerLedgerDao = farmerLedgerDao;
         this.buyerLedgerDao = buyerLedgerDao;
+        this.salesDao = salesDao;
         this.salesEditDao = salesEditDao;
         this.salesTotalSummaryDao = salesTotalSummaryDao;
         this.flowerLootSaleEditDao = flowerLootSaleEditDao;
@@ -101,14 +106,37 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
     }
 
     @Override
-    public Map<String, Object> fetchFlowerLootSaleData(String flowerName, String salesDate, Long clientId) {
-        logger.info("fetchFlowerLootSaleData: flower={}, date={}, clientId={}", flowerName, salesDate, clientId);
+    public List<String> getSlotIds(String flowerName, String salesDate, Long clientId) {
+        logger.info("getSlotIds: flower={}, date={}, clientId={}", flowerName, salesDate, clientId);
+        if (isBlank(flowerName)) {
+            throw new IllegalArgumentException("Flower name is required");
+        }
+        if (isBlank(salesDate)) {
+            throw new IllegalArgumentException("Sales date is required");
+        }
+        String flowerId = flowerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), flowerName.trim());
+        if (flowerId == null) {
+            throw new IllegalArgumentException("Flower '" + flowerName.trim() + "' not found in Flower Master.");
+        }
+        LocalDate date = SalesUtil.parseDate(salesDate);
+        List<String> slots = flowerLootSaleEditDao.findFlowerLootSaleSlotIds(
+                com.billing.config.GroupContext.requireGroupId(), flowerName.trim(), date);
+        logger.info("getSlotIds: slots={}", slots.size());
+        return slots;
+    }
+
+    @Override
+    public Map<String, Object> fetchFlowerLootSaleData(String flowerName, String salesDate, String saleSlotId, Long clientId) {
+        logger.info("fetchFlowerLootSaleData: flower={}, date={}, saleSlotId={}, clientId={}", flowerName, salesDate, saleSlotId, clientId);
 
         if (isBlank(flowerName)) {
             throw new IllegalArgumentException("Flower name is required");
         }
         if (isBlank(salesDate)) {
             throw new IllegalArgumentException("Sales date is required");
+        }
+        if (isBlank(saleSlotId)) {
+            throw new IllegalArgumentException("Sale slot is required");
         }
 
         String flowerId = flowerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), flowerName.trim());
@@ -118,7 +146,8 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
 
         LocalDate date = SalesUtil.parseDate(salesDate);
 
-        List<Map<String, Object>> rows = flowerLootSaleEditDao.fetchFlowerLootSaleRows(com.billing.config.GroupContext.requireGroupId(), flowerName.trim(), date);
+        List<Map<String, Object>> rows = flowerLootSaleEditDao.fetchFlowerLootSaleRows(
+                com.billing.config.GroupContext.requireGroupId(), flowerName.trim(), date, saleSlotId.trim());
 
         List<Map<String, Object>> buyerRows = new ArrayList<>();
         List<Map<String, Object>> farmerRows = new ArrayList<>();
@@ -142,6 +171,7 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("flowerName", flowerName.trim());
         result.put("salesDate", SalesUtil.formatDate(date));
+        result.put("saleSlotId", saleSlotId.trim());
         result.put("buyerRows", buyerRows);
         result.put("farmerRows", farmerRows);
         logger.info("fetchFlowerLootSaleData: buyerRows={}, farmerRows={}", buyerRows.size(), farmerRows.size());
@@ -175,6 +205,30 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
             throw new IllegalArgumentException("No edits to save");
         }
 
+        List<FlowerLootSaleEditRowDto> existingBuyerRows = new ArrayList<>();
+        List<FlowerLootSaleEditRowDto> newBuyerRows = new ArrayList<>();
+        for (FlowerLootSaleEditRowDto row : buyerRows) {
+            if (row.getSalesId() == null) {
+                newBuyerRows.add(row);
+            } else {
+                existingBuyerRows.add(row);
+            }
+        }
+        List<FlowerLootSaleEditRowDto> existingFarmerRows = new ArrayList<>();
+        List<FlowerLootSaleEditRowDto> newFarmerRows = new ArrayList<>();
+        for (FlowerLootSaleEditRowDto row : farmerRows) {
+            if (row.getSalesId() == null) {
+                newFarmerRows.add(row);
+            } else {
+                existingFarmerRows.add(row);
+            }
+        }
+
+        String saleSlotId = request.getSaleSlotId() == null ? null : request.getSaleSlotId().trim();
+        if ((!newBuyerRows.isEmpty() || !newFarmerRows.isEmpty()) && isBlank(saleSlotId)) {
+            throw new IllegalArgumentException("Sale slot is required to add new rows");
+        }
+
         String flowerId = flowerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), request.getFlowerName().trim());
         if (flowerId == null) {
             throw new IllegalArgumentException("Flower '" + request.getFlowerName().trim() + "' not found in Flower Master.");
@@ -190,6 +244,8 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
 
         int buyerChanges = 0;
         int farmerChanges = 0;
+        int buyerInserts = 0;
+        int farmerInserts = 0;
         Map<String, BuyerDelta> buyerDeltas = new HashMap<>();
         Map<String, String> affectedFarmers = new LinkedHashMap<>();
 
@@ -201,7 +257,7 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
             Set<String> checkedBuyers = new HashSet<>();
             Set<String> checkedFarmers = new HashSet<>();
 
-            for (FlowerLootSaleEditRowDto row : buyerRows) {
+            for (FlowerLootSaleEditRowDto row : existingBuyerRows) {
                 validateEditRow(row, buyerSet, "Buyer", "Buyer");
 
                 Long salesId = row.getSalesId();
@@ -309,7 +365,61 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                         entry.getKey(), bd.debitDelta, bd.creditDelta);
             }
 
-            for (FlowerLootSaleEditRowDto row : farmerRows) {
+            if (!newBuyerRows.isEmpty()) {
+                List<Sales> newBuyerEntities = new ArrayList<>();
+                Map<String, List<Sales>> newBuyerByBuyerId = new LinkedHashMap<>();
+                Set<String> checkedNewBuyers = new HashSet<>();
+                for (FlowerLootSaleEditRowDto row : newBuyerRows) {
+                    validateNewRow(row, buyerSet, "Buyer");
+                    String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), row.getName().trim());
+                    if (buyerId == null) {
+                        throw new IllegalArgumentException("Buyer '" + row.getName().trim() + "' not found in Buyer Master. Please add it there first.");
+                    }
+                    if (checkedNewBuyers.add(buyerId)) {
+                        ClosedLedgerSalesGuard.assertBuyerDateEditable(buyerLedgerDao,
+                                com.billing.config.GroupContext.getGroupId(), buyerId, date, conn);
+                    }
+
+                    Sales sales = buildNewSales(clientId, clientUsername, date, flowerType, flowerId, saleSlotId, row);
+                    sales.setFarmerId(null);
+                    sales.setFarmerName("FLS");
+                    sales.setBuyerId(buyerId);
+                    sales.setCustName(row.getName().trim());
+                    newBuyerEntities.add(sales);
+                    newBuyerByBuyerId.computeIfAbsent(buyerId, k -> new ArrayList<>()).add(sales);
+                }
+
+                salesDao.saveBatch(newBuyerEntities, conn);
+                buyerInserts = newBuyerEntities.size();
+
+                for (Map.Entry<String, List<Sales>> entry : newBuyerByBuyerId.entrySet()) {
+                    List<Sales> rows = entry.getValue();
+                    BigDecimal rowSum = rows.stream().map(Sales::getPrice)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    BuyerLedger buyerLedger = new BuyerLedger();
+                    buyerLedger.setClientId(clientId);
+                    buyerLedger.setClientUsername(clientUsername);
+                    buyerLedger.setGroupId(com.billing.config.GroupContext.requireGroupId());
+                    buyerLedger.setBuyerId(entry.getKey());
+                    buyerLedger.setBuyerName(rows.get(0).getCustName());
+                    buyerLedger.setSalesDate(date);
+                    buyerLedger.setSalesIds(rows.stream().map(s -> String.valueOf(s.getSalesId()))
+                            .collect(Collectors.joining(",")));
+                    if (isDirectPayment(rows.get(0).getCustName())) {
+                        buyerLedger.setCreditAmt(rowSum);
+                        buyerLedger.setDebitAmt(BigDecimal.ZERO);
+                    } else {
+                        buyerLedger.setCreditAmt(BigDecimal.ZERO);
+                        buyerLedger.setDebitAmt(rowSum);
+                    }
+                    buyerLedgerDao.insert(buyerLedger, conn);
+                    ledgerSettlementService.settleBuyerIfClosed(clientId, entry.getKey(), date, conn);
+                    logger.info("saveEdits: inserted new FLS buyer rows for buyerId={}, amount={}",
+                            entry.getKey(), rowSum);
+                }
+            }
+
+            for (FlowerLootSaleEditRowDto row : existingFarmerRows) {
                 validateEditRow(row, farmerSet, "Farmer", "Farmer");
 
                 Long salesId = row.getSalesId();
@@ -386,17 +496,48 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                         salesId, oldAmount, newAmount, oldFarmerName, farmerChanged ? newFarmer : oldFarmerName);
             }
 
+            if (!newFarmerRows.isEmpty()) {
+                List<Sales> newFarmerEntities = new ArrayList<>();
+                Set<String> checkedNewFarmers = new HashSet<>();
+                for (FlowerLootSaleEditRowDto row : newFarmerRows) {
+                    validateNewRow(row, farmerSet, "Farmer");
+                    String name = row.getName().trim();
+                    String farmerId = farmerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), name);
+                    if (farmerId == null) {
+                        throw new IllegalArgumentException("Farmer '" + name + "' not found in Farmer Master. Please add it there first.");
+                    }
+                    if (checkedNewFarmers.add(farmerId)) {
+                        ClosedLedgerSalesGuard.assertFarmerDateEditable(farmerLedgerDao,
+                                com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
+                    }
+
+                    Sales sales = buildNewSales(clientId, clientUsername, date, flowerType, flowerId, saleSlotId, row);
+                    sales.setFarmerId(farmerId);
+                    sales.setFarmerName(name);
+                    sales.setBuyerId(null);
+                    sales.setCustName("FLS");
+                    newFarmerEntities.add(sales);
+                    affectedFarmers.put(farmerId, name);
+                }
+
+                salesDao.saveBatch(newFarmerEntities, conn);
+                farmerInserts = newFarmerEntities.size();
+                logger.info("saveEdits: inserted new FLS farmer rows={}", farmerInserts);
+            }
+
             for (Map.Entry<String, String> entry : affectedFarmers.entrySet()) {
                 recalcFarmerAggregate(clientId, clientUsername, entry.getKey(), entry.getValue(), date, conn);
             }
 
             conn.commit();
-            logger.info("saveEdits: committed successfully, flower={}, date={}, buyerChanges={}, farmerChanges={}",
-                    flowerType, date, buyerChanges, farmerChanges);
+            logger.info("saveEdits: committed successfully, flower={}, date={}, buyerChanges={}, farmerChanges={}, buyerInserts={}, farmerInserts={}",
+                    flowerType, date, buyerChanges, farmerChanges, buyerInserts, farmerInserts);
 
             Map<String, Object> result = new HashMap<>();
             result.put("updatedBuyerRows", buyerChanges);
             result.put("updatedFarmerRows", farmerChanges);
+            result.put("insertedBuyerRows", buyerInserts);
+            result.put("insertedFarmerRows", farmerInserts);
             return result;
 
         } catch (Exception e) {
@@ -678,16 +819,75 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
         }
     }
 
+    private void validateNewRow(FlowerLootSaleEditRowDto row, Set<String> validNames, String label) {
+        String masterLabel = label;
+        String lower = label.toLowerCase(Locale.ROOT);
+        if (isBlank(row.getName())) {
+            throw new IllegalArgumentException("Enter a valid " + lower + " name in each new " + lower + " row");
+        }
+        if (!validNames.contains(row.getName().trim().toLowerCase(Locale.ROOT))) {
+            throw new IllegalArgumentException(
+                    label + " '" + row.getName().trim() + "' not found in " + masterLabel + " Master.");
+        }
+        if (isBlank(row.getQty()) || !SalesUtil.isDecimal(row.getQty().trim())) {
+            throw new IllegalArgumentException("Qty must be a valid decimal number in each new " + lower + " row");
+        }
+        if (isBlank(row.getRate()) || !SalesUtil.isDecimal(row.getRate().trim())) {
+            throw new IllegalArgumentException("Rate must be a valid decimal number in each new " + lower + " row");
+        }
+        if (isBlank(row.getAmount()) || !SalesUtil.isDecimal(row.getAmount().trim())) {
+            throw new IllegalArgumentException("Amount must be a valid decimal number in each new " + lower + " row");
+        }
+        if (!isBlank(row.getBag())) {
+            if (!row.getBag().trim().matches("\\d+")) {
+                throw new IllegalArgumentException("Bag must be a valid whole number in each new " + lower + " row");
+            }
+            if (Integer.parseInt(row.getBag().trim()) < 0) {
+                throw new IllegalArgumentException("Bag must be zero or greater in each new " + lower + " row");
+            }
+        }
+        if (new BigDecimal(row.getAmount().trim()).compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Amount must be greater than zero in each new " + lower + " row");
+        }
+    }
+
+    private Sales buildNewSales(Long clientId, String clientUsername, LocalDate date,
+                                String flowerType, String flowerId, String saleSlotId,
+                                FlowerLootSaleEditRowDto row) {
+        Sales sales = new Sales();
+        sales.setClientId(clientId);
+        sales.setClientUsername(clientUsername);
+        sales.setGroupId(com.billing.config.GroupContext.requireGroupId());
+        sales.setSalesDate(date);
+        sales.setFlowerType(flowerType);
+        sales.setFlowerId(flowerId);
+        sales.setSaleSlotId(saleSlotId);
+        sales.setTotalWeight(new BigDecimal(row.getQty().trim()));
+        sales.setPerKgRate(new BigDecimal(row.getRate().trim()));
+        sales.setPrice(parseAmount(row.getAmount()));
+        sales.setBagCount(parseBagCount(row.getBag()));
+        sales.setDebitCreditFlag("C");
+        return sales;
+    }
+
     private boolean isFlowerLootBuyerRow(Map<String, Object> existing) {
         Object farmerId = existing.get("farmerId");
         Object farmerName = existing.get("farmerName");
-        return farmerId == null && farmerName == null;
+        return farmerId == null && isBlankOrFlsMarker(farmerName);
     }
 
     private boolean isFlowerLootFarmerRow(Map<String, Object> existing) {
         Object buyerId = existing.get("buyerId");
         Object customerName = existing.get("customerName");
-        return buyerId == null && customerName == null;
+        return buyerId == null && isBlankOrFlsMarker(customerName);
+    }
+
+    private boolean isBlankOrFlsMarker(Object value) {
+        if (value == null) {
+            return true;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() || "FLS".equalsIgnoreCase(text);
     }
 
     private boolean isDirectPayment(String customerName) {

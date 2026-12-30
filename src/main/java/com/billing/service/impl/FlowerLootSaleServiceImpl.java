@@ -132,7 +132,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
 
             Sales sales = buildSales(clientId, clientUsername, date, dto, row);
             sales.setFarmerId(null);
-            sales.setFarmerName(null);
+            sales.setFarmerName("FLS");
             sales.setBuyerId(buyerId);
             sales.setCustName(row.getName().trim());
             buyerEntities.add(sales);
@@ -155,7 +155,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
             sales.setFarmerId(farmerId);
             sales.setFarmerName(row.getName().trim());
             sales.setBuyerId(null);
-            sales.setCustName(null);
+            sales.setCustName("FLS");
             farmerEntities.add(sales);
 
             farmerRowsByFarmerId.computeIfAbsent(farmerId, k -> new ArrayList<>()).add(sales);

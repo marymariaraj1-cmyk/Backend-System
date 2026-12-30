@@ -37,12 +37,22 @@ public class FlowerLootSaleEditController {
         return ResponseEntity.ok(ApiResponse.success("OK", data));
     }
 
+    @GetMapping("/slots")
+    public ResponseEntity<ApiResponse<List<String>>> getSlots(@RequestParam String flowerName,
+                                                              @RequestParam String salesDate) {
+        Long clientId = SessionConfig.getCurrentClientId();
+        logger.info("getSlots: flower={}, date={}, clientId={}", flowerName, salesDate, clientId);
+        List<String> slots = flowerLootSaleEditService.getSlotIds(flowerName, salesDate, clientId);
+        return ResponseEntity.ok(ApiResponse.success("OK", slots));
+    }
+
     @GetMapping("/fetch")
     public ResponseEntity<ApiResponse<Map<String, Object>>> fetch(@RequestParam String flowerName,
-                                                                  @RequestParam String salesDate) {
+                                                                  @RequestParam String salesDate,
+                                                                  @RequestParam String saleSlotId) {
         Long clientId = SessionConfig.getCurrentClientId();
-        logger.info("fetch: flower={}, date={}, clientId={}", flowerName, salesDate, clientId);
-        Map<String, Object> data = flowerLootSaleEditService.fetchFlowerLootSaleData(flowerName, salesDate, clientId);
+        logger.info("fetch: flower={}, date={}, slotId={}, clientId={}", flowerName, salesDate, saleSlotId, clientId);
+        Map<String, Object> data = flowerLootSaleEditService.fetchFlowerLootSaleData(flowerName, salesDate, saleSlotId, clientId);
         return ResponseEntity.ok(ApiResponse.success("OK", data));
     }
 

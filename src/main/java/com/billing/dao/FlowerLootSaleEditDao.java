@@ -7,7 +7,9 @@ import java.util.Map;
 
 public interface FlowerLootSaleEditDao {
 
-    List<Map<String, Object>> fetchFlowerLootSaleRows(Long groupId, String flowerType, LocalDate salesDate);
+    List<Map<String, Object>> fetchFlowerLootSaleRows(Long groupId, String flowerType, LocalDate salesDate, String saleSlotId);
+
+    List<String> findFlowerLootSaleSlotIds(Long groupId, String flowerType, LocalDate salesDate);
 
     List<Map<String, Object>> findFarmerDayRows(Long groupId, String farmerId, LocalDate salesDate, Connection conn);
 

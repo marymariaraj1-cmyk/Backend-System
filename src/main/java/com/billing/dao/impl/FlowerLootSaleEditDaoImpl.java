@@ -25,16 +25,26 @@ public class FlowerLootSaleEditDaoImpl implements FlowerLootSaleEditDao {
     private static final String FETCH_FLOWER_LOOT_SALE_ROWS_SQL =
             "SELECT SALES_ID, FARMER_ID, FARMER_NAME, BUYER_ID, CUST_NAME, TOTAL_WEIGHT, PERKG_RATE, PRICE, BAG_COUNT "
                     + "FROM BLOOMBUDDY_SALES "
-                    + "WHERE GROUP_ID = ? AND FLOWER_TYPE = ? AND SALES_DATE = ? "
-                    + "AND ((FARMER_ID IS NULL AND FARMER_NAME IS NULL) "
-                    + "     OR (BUYER_ID IS NULL AND CUST_NAME IS NULL)) "
+                    + "WHERE GROUP_ID = ? AND FLOWER_TYPE = ? AND SALES_DATE = ? AND SALE_SLOT_ID = ? "
+                    + "AND ((FARMER_ID IS NULL AND (FARMER_NAME IS NULL OR FARMER_NAME = 'FLS')) "
+                    + "     OR (BUYER_ID IS NULL AND (CUST_NAME IS NULL OR CUST_NAME = 'FLS'))) "
                     + "ORDER BY SALES_ID";
+
+    private static final String FIND_FLOWER_LOOT_SALE_SLOT_IDS_SQL =
+            "SELECT SALE_SLOT_ID "
+                    + "FROM BLOOMBUDDY_SALES "
+                    + "WHERE GROUP_ID = ? AND FLOWER_TYPE = ? AND SALES_DATE = ? "
+                    + "AND SALE_SLOT_ID IS NOT NULL "
+                    + "AND ((FARMER_ID IS NULL AND (FARMER_NAME IS NULL OR FARMER_NAME = 'FLS')) "
+                    + "     OR (BUYER_ID IS NULL AND (CUST_NAME IS NULL OR CUST_NAME = 'FLS'))) "
+                    + "GROUP BY SALE_SLOT_ID "
+                    + "ORDER BY MIN(SALES_ID)";
 
     private static final String FIND_FARMER_DAY_ROWS_SQL =
             "SELECT SALES_ID, FARMER_NAME, PRICE "
                     + "FROM BLOOMBUDDY_SALES "
                     + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
-                    + "AND BUYER_ID IS NULL AND CUST_NAME IS NULL "
+                    + "AND BUYER_ID IS NULL AND (CUST_NAME IS NULL OR CUST_NAME = 'FLS') "
                     + "ORDER BY SALES_ID";
 
     private static final String UPDATE_SALES_ROW_FARMER_NAME_SQL =
@@ -53,15 +63,16 @@ public class FlowerLootSaleEditDaoImpl implements FlowerLootSaleEditDao {
     }
 
     @Override
-    public List<Map<String, Object>> fetchFlowerLootSaleRows(Long groupId, String flowerType, LocalDate salesDate) {
+    public List<Map<String, Object>> fetchFlowerLootSaleRows(Long groupId, String flowerType, LocalDate salesDate, String saleSlotId) {
         Long gid = resolveGroupId(groupId);
-        logger.info("fetchFlowerLootSaleRows: groupId={}, flowerType={}, date={}", gid, flowerType, salesDate);
+        logger.info("fetchFlowerLootSaleRows: groupId={}, flowerType={}, date={}, saleSlotId={}", gid, flowerType, salesDate, saleSlotId);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FETCH_FLOWER_LOOT_SALE_ROWS_SQL)) {
             ps.setLong(1, gid);
             ps.setString(2, flowerType);
             ps.setDate(3, java.sql.Date.valueOf(salesDate));
+            ps.setString(4, saleSlotId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -84,6 +95,32 @@ public class FlowerLootSaleEditDaoImpl implements FlowerLootSaleEditDao {
         }
         logger.info("fetchFlowerLootSaleRows: rows={}", rows.size());
         return rows;
+    }
+
+    @Override
+    public List<String> findFlowerLootSaleSlotIds(Long groupId, String flowerType, LocalDate salesDate) {
+        Long gid = resolveGroupId(groupId);
+        logger.info("findFlowerLootSaleSlotIds: groupId={}, flowerType={}, date={}", gid, flowerType, salesDate);
+        List<String> slotIds = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_FLOWER_LOOT_SALE_SLOT_IDS_SQL)) {
+            ps.setLong(1, gid);
+            ps.setString(2, flowerType);
+            ps.setDate(3, java.sql.Date.valueOf(salesDate));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String slotId = rs.getString("SALE_SLOT_ID");
+                    if (slotId != null && !slotId.trim().isEmpty()) {
+                        slotIds.add(slotId);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("findFlowerLootSaleSlotIds: SQL exception while fetching flower loot sale slots", e);
+            throw new RuntimeException("Failed to fetch flower loot sale slots", e);
+        }
+        logger.info("findFlowerLootSaleSlotIds: slots={}", slotIds.size());
+        return slotIds;
     }
 
     @Override

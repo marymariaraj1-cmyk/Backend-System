@@ -6,6 +6,7 @@ public class FlowerLootSaleEditRequestDto {
 
     private String flowerName;
     private String salesDate;
+    private String saleSlotId;
     private List<FlowerLootSaleEditRowDto> buyerRows;
     private List<FlowerLootSaleEditRowDto> farmerRows;
 
@@ -23,6 +24,14 @@ public class FlowerLootSaleEditRequestDto {
 
     public void setSalesDate(String salesDate) {
         this.salesDate = salesDate;
+    }
+
+    public String getSaleSlotId() {
+        return saleSlotId;
+    }
+
+    public void setSaleSlotId(String saleSlotId) {
+        this.saleSlotId = saleSlotId;
     }
 
     public List<FlowerLootSaleEditRowDto> getBuyerRows() {

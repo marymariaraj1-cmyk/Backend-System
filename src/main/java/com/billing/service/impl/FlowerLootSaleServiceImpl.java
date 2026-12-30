@@ -97,6 +97,8 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
                 dto.getBuyerRows() == null ? 0 : dto.getBuyerRows().size(),
                 dto.getFarmerRows() == null ? 0 : dto.getFarmerRows().size(), clientId);
 
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+
         if (dto.getBuyerRows() == null || dto.getBuyerRows().isEmpty()) {
             throw new IllegalArgumentException("At least one Buyer Purchase row is required");
         }
@@ -104,7 +106,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
             throw new IllegalArgumentException("At least one Farmer Sale row is required");
         }
 
-        List<String> validFlowers = flowerMasterDao.findNamesByClientId(clientId);
+        List<String> validFlowers = flowerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId());
         Set<String> flowerSet = validFlowers.stream()
                 .map(String::trim).map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
@@ -123,7 +125,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
         for (FlowerLootSaleDto.FlowerLootRowDto row : dto.getBuyerRows()) {
             validateBuyerRow(row);
 
-            String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, row.getName().trim());
+            String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), row.getName().trim());
             if (buyerId == null) {
                 throw new IllegalArgumentException("Buyer '" + row.getName() + "' not found in Buyer Master. Please add it there first.");
             }
@@ -144,7 +146,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
         for (FlowerLootSaleDto.FlowerLootRowDto row : dto.getFarmerRows()) {
             validateFarmerRow(row);
 
-            String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, row.getName().trim());
+            String farmerId = farmerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), row.getName().trim());
             if (farmerId == null) {
                 throw new IllegalArgumentException("Farmer '" + row.getName() + "' not found in Farmer Master. Please add it there first.");
             }
@@ -162,7 +164,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
         BigDecimal grandTotal = farmerEntities.stream()
                 .map(Sales::getPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal commissionRate = commissionConfigService.getCommissionPercent(clientId).movePointLeft(2);
+        BigDecimal commissionRate = commissionConfigService.getCommissionPercent(com.billing.config.GroupContext.requireGroupId()).movePointLeft(2);
         BigDecimal commission = RoundOffUtil.round(grandTotal.multiply(commissionRate));
 
         Connection conn = null;
@@ -170,7 +172,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, conn);
+            int slotNo = clientSlotSequenceDao.nextSlotNumber(clientId, clientUsername, com.billing.config.GroupContext.getGroupId(), conn);
             String saleSlotId = clientUsername + "Slot" + slotNo;
 
             for (Sales sales : buyerEntities) {
@@ -191,6 +193,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
                 BuyerLedger buyerLedger = new BuyerLedger();
                 buyerLedger.setClientId(clientId);
                 buyerLedger.setClientUsername(clientUsername);
+                buyerLedger.setGroupId(groupId);
                 buyerLedger.setBuyerId(entry.getKey());
                 buyerLedger.setBuyerName(buyerRows.get(0).getCustName());
                 buyerLedger.setSalesDate(date);
@@ -236,6 +239,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
                 FarmerLedger farmerLedger = new FarmerLedger();
                 farmerLedger.setClientId(clientId);
                 farmerLedger.setClientUsername(clientUsername);
+                farmerLedger.setGroupId(groupId);
                 farmerLedger.setFarmerId(entry.getKey());
                 farmerLedger.setFarmerName(farmerName);
                 farmerLedger.setSalesDate(date);
@@ -251,6 +255,7 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
                 SalesTotalSummary summary = new SalesTotalSummary();
                 summary.setClientId(clientId);
                 summary.setClientUsername(clientUsername);
+                summary.setGroupId(groupId);
                 summary.setFarmerId(entry.getKey());
                 summary.setFarmerName(farmerName);
                 summary.setSalesDate(date);
@@ -295,15 +300,17 @@ public class FlowerLootSaleServiceImpl implements FlowerLootSaleService {
 
     private Sales buildSales(Long clientId, String clientUsername, LocalDate date,
                              FlowerLootSaleDto dto, FlowerLootSaleDto.FlowerLootRowDto row) {
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
         BigDecimal weight = new BigDecimal(row.getQty().trim());
         BigDecimal rate = new BigDecimal(row.getRate().trim());
         BigDecimal amount = RoundOffUtil.round(new BigDecimal(row.getAmount().trim()));
 
-        String flowerId = flowerMasterDao.findIdByNameAndClientId(clientId, dto.getFlowerName().trim());
+        String flowerId = flowerMasterDao.findIdByNameAndGroupId(groupId, dto.getFlowerName().trim());
 
         Sales sales = new Sales();
         sales.setClientId(clientId);
         sales.setClientUsername(clientUsername);
+        sales.setGroupId(groupId);
         sales.setSalesDate(date);
         sales.setFlowerType(dto.getFlowerName().trim());
         sales.setFlowerId(flowerId);

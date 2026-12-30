@@ -11,6 +11,7 @@ public class FarmerTransaction {
     private Long farmerTransactionId;
     private Long clientId;
     private String clientUsername;
+    private Long groupId;
     private String farmerId;
     private String farmerName;
     private LocalDate transactionDate;
@@ -18,6 +19,7 @@ public class FarmerTransaction {
     private BigDecimal excessDebitAmt;
     private BigDecimal debAmt;
     private String paymentMode;
+    private String ledgerActive;
 
     public FarmerTransaction() {
     }
@@ -44,6 +46,14 @@ public class FarmerTransaction {
 
     public void setClientUsername(String clientUsername) {
         this.clientUsername = clientUsername;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
     }
 
     public String getFarmerId() {
@@ -100,5 +110,13 @@ public class FarmerTransaction {
 
     public void setPaymentMode(String paymentMode) {
         this.paymentMode = paymentMode;
+    }
+
+    public String getLedgerActive() {
+        return ledgerActive;
+    }
+
+    public void setLedgerActive(String ledgerActive) {
+        this.ledgerActive = ledgerActive;
     }
 }

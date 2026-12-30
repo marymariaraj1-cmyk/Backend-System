@@ -32,22 +32,22 @@ public class FlowerMasterServiceImpl implements FlowerMasterService {
     }
 
     @Override
-    public List<FlowerMaster> getFlowersByClientId(Long clientId) {
-        return flowerMasterDao.findByClientId(clientId);
+    public List<FlowerMaster> getFlowersByGroupId(Long groupId) {
+        return flowerMasterDao.findByGroupId(groupId);
     }
 
     @Override
-    public boolean existsByClientIdAndFlowerName(Long clientId, String flowerName) {
-        return flowerMasterDao.existsByClientIdAndFlowerName(clientId, flowerName);
+    public boolean existsByGroupIdAndFlowerName(Long groupId, String flowerName) {
+        return flowerMasterDao.existsByGroupIdAndFlowerName(groupId, flowerName);
     }
 
     @Override
-    public boolean existsByClientIdAndFlowerNameExcludingId(Long clientId, String flowerName, String flowerId) {
-        return flowerMasterDao.existsByClientIdAndFlowerNameExcludingId(clientId, flowerName, flowerId);
+    public boolean existsByGroupIdAndFlowerNameExcludingId(Long groupId, String flowerName, String flowerId) {
+        return flowerMasterDao.existsByGroupIdAndFlowerNameExcludingId(groupId, flowerName, flowerId);
     }
 
     @Override
-    public void deleteFlower(String flowerId, Long clientId) {
-        flowerMasterDao.deleteById(flowerId, clientId);
+    public void deleteFlower(String flowerId, Long groupId) {
+        flowerMasterDao.deleteById(flowerId, groupId);
     }
 }

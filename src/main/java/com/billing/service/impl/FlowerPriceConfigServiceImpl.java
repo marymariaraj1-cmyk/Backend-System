@@ -25,17 +25,17 @@ public class FlowerPriceConfigServiceImpl implements FlowerPriceConfigService {
     }
 
     @Override
-    public List<Map<String, Object>> getFlowers(Long clientId) {
-        return flowerPriceConfigDao.findAllFlowers(clientId);
+    public List<Map<String, Object>> getFlowers(Long groupId) {
+        return flowerPriceConfigDao.findAllFlowers(groupId);
     }
 
     @Override
-    public List<Map<String, Object>> getPrices(Long clientId, LocalDate priceDate) {
-        return flowerPriceConfigDao.findByClientAndDate(clientId, priceDate);
+    public List<Map<String, Object>> getPrices(Long groupId, LocalDate priceDate) {
+        return flowerPriceConfigDao.findByGroupAndDate(groupId, priceDate);
     }
 
     @Override
-    public Map<String, Object> savePrices(Long clientId, String clientUsername, LocalDate priceDate,
+    public Map<String, Object> savePrices(Long groupId, Long clientId, String clientUsername, LocalDate priceDate,
                                           List<Map<String, Object>> items) {
         if (priceDate == null) {
             throw new IllegalArgumentException("Sales date is required");
@@ -55,12 +55,12 @@ public class FlowerPriceConfigServiceImpl implements FlowerPriceConfigService {
             String flowerId = String.valueOf(flowerIdObj).trim();
             String flowerName = flowerNameObj == null ? "" : String.valueOf(flowerNameObj).trim();
             BigDecimal price = parsePrice(priceObj);
-            Long existingId = flowerPriceConfigDao.findIdByClientFlowerDate(clientId, flowerId, priceDate);
+            Long existingId = flowerPriceConfigDao.findIdByGroupFlowerDate(groupId, flowerId, priceDate);
             if (existingId == null) {
-                flowerPriceConfigDao.insert(clientId, clientUsername, flowerId, flowerName, priceDate, price, clientUsername);
+                flowerPriceConfigDao.insert(groupId, clientId, clientUsername, flowerId, flowerName, priceDate, price, clientUsername);
                 added++;
             } else {
-                flowerPriceConfigDao.updateByClientFlowerDate(clientId, flowerName, priceDate, price, clientUsername, flowerId);
+                flowerPriceConfigDao.updateByGroupFlowerDate(groupId, clientId, clientUsername, flowerName, priceDate, price, clientUsername, flowerId);
                 updated++;
             }
         }
@@ -71,31 +71,31 @@ public class FlowerPriceConfigServiceImpl implements FlowerPriceConfigService {
     }
 
     @Override
-    public void updatePrice(Long clientId, String updatedBy, Long priceConfigId, BigDecimal price) {
+    public void updatePrice(Long groupId, String updatedBy, Long priceConfigId, BigDecimal price) {
         if (priceConfigId == null) {
             throw new IllegalArgumentException("Price record id is required");
         }
         if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Enter a valid positive price");
         }
-        flowerPriceConfigDao.updatePrice(clientId, priceConfigId, price, updatedBy);
+        flowerPriceConfigDao.updatePrice(groupId, priceConfigId, price, updatedBy);
     }
 
     @Override
-    public void deletePrice(Long clientId, Long priceConfigId) {
+    public void deletePrice(Long groupId, Long priceConfigId) {
         if (priceConfigId == null) {
             throw new IllegalArgumentException("Price record id is required");
         }
-        flowerPriceConfigDao.delete(clientId, priceConfigId);
+        flowerPriceConfigDao.delete(groupId, priceConfigId);
     }
 
     @Override
-    public List<Map<String, Object>> getTickerData(Long clientId) {
-        return flowerPriceConfigDao.findTickerData(clientId, SalesUtil.today());
+    public List<Map<String, Object>> getTickerData(Long groupId) {
+        return flowerPriceConfigDao.findTickerData(groupId, SalesUtil.today());
     }
 
     @Override
-    public List<Map<String, Object>> getPriceHistory(Long clientId, String flowerId, LocalDate fromDate, LocalDate toDate) {
+    public List<Map<String, Object>> getPriceHistory(Long groupId, String flowerId, LocalDate fromDate, LocalDate toDate) {
         if (flowerId == null || flowerId.trim().isEmpty()) {
             throw new IllegalArgumentException("Flower id is required");
         }
@@ -105,7 +105,7 @@ public class FlowerPriceConfigServiceImpl implements FlowerPriceConfigService {
         if (fromDate.isAfter(toDate)) {
             throw new IllegalArgumentException("From date must not be after To date");
         }
-        return flowerPriceConfigDao.findPriceHistory(clientId, flowerId.trim(), fromDate, toDate);
+        return flowerPriceConfigDao.findPriceHistory(groupId, flowerId.trim(), fromDate, toDate);
     }
 
     private BigDecimal parsePrice(Object priceObj) {

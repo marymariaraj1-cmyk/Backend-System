@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.entity.FarmerCommissionConfig;
 import com.billing.service.FarmerCommissionConfigService;
@@ -29,8 +29,8 @@ public class FarmerCommissionConfigController {
     @GetMapping("/list")
     public ResponseEntity<ApiResponse<List<FarmerCommissionConfig>>> list() {
         try {
-            Long clientId = SessionConfig.getCurrentClientId();
-            List<FarmerCommissionConfig> list = service.getAllConfigs(clientId);
+            Long groupId = GroupContext.requireGroupId();
+            List<FarmerCommissionConfig> list = service.getAllConfigs(groupId);
             return ResponseEntity.ok(ApiResponse.success("OK", list));
         } catch (Exception e) {
             logger.error("Failed to list commission configs", e);
@@ -41,8 +41,8 @@ public class FarmerCommissionConfigController {
     @GetMapping("/current")
     public ResponseEntity<ApiResponse<Map<String, Object>>> current() {
         try {
-            Long clientId = SessionConfig.getCurrentClientId();
-            BigDecimal percent = service.getCommissionPercent(clientId);
+            Long groupId = GroupContext.requireGroupId();
+            BigDecimal percent = service.getCommissionPercent(groupId);
             Map<String, Object> m = new HashMap<>();
             m.put("commissionPercent", percent);
             return ResponseEntity.ok(ApiResponse.success("OK", m));
@@ -55,12 +55,13 @@ public class FarmerCommissionConfigController {
     @PostMapping("/save")
     public ResponseEntity<ApiResponse<FarmerCommissionConfig>> save(@RequestBody Map<String, Object> body) {
         try {
-            Long clientId = SessionConfig.getCurrentClientId();
-            String clientUsername = SessionConfig.getCurrentClientUsername();
+            Long groupId = GroupContext.requireGroupId();
+            Long clientId = GroupContext.getClientId();
+            String clientUsername = GroupContext.getUsername();
             BigDecimal percent = body.get("commissionPercent") != null
                     ? new BigDecimal(String.valueOf(body.get("commissionPercent"))) : null;
             String desc = body.get("description") != null ? String.valueOf(body.get("description")) : null;
-            FarmerCommissionConfig saved = service.saveOrUpdate(clientId, clientUsername, percent, desc);
+            FarmerCommissionConfig saved = service.saveOrUpdate(groupId, clientId, clientUsername, percent, desc);
             return ResponseEntity.ok(ApiResponse.success("Saved successfully", saved));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));

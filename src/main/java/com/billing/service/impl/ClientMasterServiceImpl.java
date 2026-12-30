@@ -1,7 +1,10 @@
 package com.billing.service.impl;
 
+import com.billing.config.GroupContext;
 import com.billing.dao.ClientMasterDao;
+import com.billing.dao.GroupMasterDao;
 import com.billing.entity.ClientMaster;
+import com.billing.entity.GroupMaster;
 import com.billing.service.ClientMasterService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,16 +17,43 @@ import java.util.List;
 public class ClientMasterServiceImpl implements ClientMasterService {
 
     private static final Logger logger = LoggerFactory.getLogger(ClientMasterServiceImpl.class);
+
     private final ClientMasterDao clientMasterDao;
+    private final GroupMasterDao groupMasterDao;
 
     @Autowired
-    public ClientMasterServiceImpl(ClientMasterDao clientMasterDao) {
+    public ClientMasterServiceImpl(ClientMasterDao clientMasterDao, GroupMasterDao groupMasterDao) {
         this.clientMasterDao = clientMasterDao;
+        this.groupMasterDao = groupMasterDao;
     }
 
     @Override
     public ClientMaster saveClient(ClientMaster clientMaster) {
-        return clientMasterDao.save(clientMaster);
+        Long groupId = clientMaster.getGroupId();
+        if (groupId == null || groupId <= 0L) {
+            throw new IllegalArgumentException("Group is required");
+        }
+
+        GroupMaster group = groupMasterDao.findById(groupId);
+        if (group == null) {
+            throw new IllegalArgumentException("Selected group does not exist");
+        }
+        clientMaster.setGroupName(group.getGroupName());
+
+        if (clientMaster.getClientId() != null) {
+            ClientMaster existing = clientMasterDao.findById(clientMaster.getClientId());
+            if (existing == null) {
+                throw new IllegalArgumentException("Client not found");
+            }
+            boolean groupChanged = existing.getGroupId() == null || !existing.getGroupId().equals(groupId);
+            if (groupChanged && clientMasterDao.hasGroupScopedData(clientMaster.getClientId())) {
+                throw new IllegalArgumentException("This client already has data. Its group cannot be changed.");
+            }
+        }
+
+        String actorUsername = GroupContext.getUsername();
+        logger.info("saveClient: clientId={}, groupId={}, actor={}", clientMaster.getClientId(), groupId, actorUsername);
+        return clientMasterDao.save(clientMaster, actorUsername);
     }
 
     @Override

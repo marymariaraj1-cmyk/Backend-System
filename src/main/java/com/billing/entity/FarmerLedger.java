@@ -11,6 +11,7 @@ public class FarmerLedger {
     private Long farmerLedgerId;
     private Long clientId;
     private String clientUsername;
+    private Long groupId;
     private String farmerId;
     private String farmerName;
     private LocalDate salesDate;
@@ -44,6 +45,14 @@ public class FarmerLedger {
 
     public void setClientUsername(String clientUsername) {
         this.clientUsername = clientUsername;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
     }
 
     public String getFarmerId() {

@@ -4,7 +4,6 @@ import com.billing.dao.CashBookFieldConfigDao;
 import com.billing.dto.CashBookFieldConfigRequest;
 import com.billing.dto.ManualAmountEntry;
 import com.billing.entity.CashBookFieldConfig;
-import com.billing.exception.FieldInUseException;
 import com.billing.service.CashBookFieldConfigService;
 import com.billing.util.ManualValuesUtil;
 import com.billing.util.SalesUtil;
@@ -15,10 +14,8 @@ import org.springframework.stereotype.Service;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -44,9 +41,9 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
     }
 
     @Override
-    public List<Map<String, Object>> listFields(Long clientId) {
-        List<CashBookFieldConfig> configs = configDao.findByClientId(clientId);
-        Map<String, List<LocalDate>> usedDatesByKey = scanUsedDates(clientId, null);
+    public List<Map<String, Object>> listFields(Long groupId) {
+        List<CashBookFieldConfig> configs = configDao.findByGroupId(groupId);
+        Map<String, List<LocalDate>> usedDatesByKey = scanUsedDates(groupId, null);
         List<Map<String, Object>> result = new ArrayList<>();
         for (CashBookFieldConfig config : configs) {
             List<LocalDate> dates = usedDatesByKey.getOrDefault(
@@ -57,23 +54,24 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
     }
 
     @Override
-    public Map<String, Object> create(Long clientId, String clientUsername, CashBookFieldConfigRequest request) {
+    public Map<String, Object> create(Long groupId, Long clientId, String clientUsername, CashBookFieldConfigRequest request) {
         String type = normalizeType(request != null ? request.getFieldType() : null);
         String label = ManualValuesUtil.normalizeLabel(request.getLabel());
         String labelTa = normalizeTa(request.getLabelTa());
 
-        if (configDao.countByClientIdAndTypeAndLabel(clientId, type, label) > 0) {
+        if (configDao.countByGroupIdAndTypeAndLabel(groupId, type, label) > 0) {
             throw new IllegalArgumentException("This label already exists on this side");
         }
-        int existing = configDao.countByClientIdAndType(clientId, type);
+        int existing = configDao.countByGroupIdAndType(groupId, type);
         if (existing >= MAX_FIELDS_PER_TYPE) {
             throw new IllegalArgumentException("Maximum " + MAX_FIELDS_PER_TYPE + " fields per type");
         }
-        Integer max = configDao.maxDisplayOrder(clientId, type);
+        Integer max = configDao.maxDisplayOrder(groupId, type);
 
         return withTransaction(conn -> {
             CashBookFieldConfig config = new CashBookFieldConfig();
             config.setClientId(clientId);
+            config.setGroupId(groupId);
             config.setClientUsername(clientUsername);
             config.setFieldLabel(label);
             config.setFieldLabelTa(labelTa);
@@ -90,7 +88,7 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
     }
 
     @Override
-    public Map<String, Object> update(Long clientId, String clientUsername, CashBookFieldConfigRequest request) {
+    public Map<String, Object> update(Long groupId, String clientUsername, CashBookFieldConfigRequest request) {
         if (request == null || request.getFieldConfigId() == null) {
             throw new IllegalArgumentException("Field id is required");
         }
@@ -99,11 +97,11 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
         Long fieldConfigId = request.getFieldConfigId();
 
         return withTransaction(conn -> {
-            CashBookFieldConfig existing = configDao.findByIdAndClientId(fieldConfigId, clientId, conn);
+            CashBookFieldConfig existing = configDao.findByIdAndGroupId(fieldConfigId, groupId, conn);
             if (existing == null) {
-                throw new IllegalArgumentException("Field not found for this client");
+                throw new IllegalArgumentException("Field not found for this group");
             }
-            boolean duplicateLabel = configDao.findByClientIdAndType(clientId, existing.getFieldType())
+            boolean duplicateLabel = configDao.findByGroupIdAndType(groupId, existing.getFieldType())
                     .stream()
                     .anyMatch(f -> !f.getFieldConfigId().equals(fieldConfigId)
                             && f.getFieldLabel().trim().equalsIgnoreCase(label));
@@ -116,44 +114,47 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
             existing.setUpdatedDate(SalesUtil.now());
             int updated = configDao.update(existing, conn);
             if (updated == 0) {
-                throw new IllegalArgumentException("Field not found for this client");
+                throw new IllegalArgumentException("Field not found for this group");
             }
             return toMap(existing, false, List.of());
         });
     }
 
+    /**
+     * Deletes a manual field from the configuration. Deletion is always allowed:
+     * the field disappears from new Daily Cash Books immediately, while already
+     * saved dates keep their stored {@code Label=Amount} snapshot until the user
+     * recalculates that date and saves it again.
+     */
     @Override
-    public void delete(Long clientId, Long fieldConfigId) {
+    public void delete(Long groupId, Long fieldConfigId) {
         if (fieldConfigId == null) {
             throw new IllegalArgumentException("Field id is required");
         }
         withTransaction(conn -> {
-            CashBookFieldConfig existing = configDao.findByIdAndClientId(fieldConfigId, clientId, conn);
+            CashBookFieldConfig existing = configDao.findByIdAndGroupId(fieldConfigId, groupId, conn);
             if (existing == null) {
-                throw new IllegalArgumentException("Field not found for this client");
+                throw new IllegalArgumentException("Field not found for this group");
             }
-            List<LocalDate> usedDates = collectUsedDates(clientId, conn, existing.getFieldType(),
-                    existing.getFieldLabel());
-            if (!usedDates.isEmpty()) {
-                throw new FieldInUseException(buildDeleteGuardMessage(existing.getFieldLabel(), usedDates));
-            }
-            int deleted = configDao.deleteByIdAndClientId(fieldConfigId, clientId, conn);
+            int deleted = configDao.deleteByIdAndGroupId(fieldConfigId, groupId, conn);
             if (deleted == 0) {
-                throw new IllegalArgumentException("Field not found for this client");
+                throw new IllegalArgumentException("Field not found for this group");
             }
+            logger.info("delete: removed field {} ({}) from future cash books",
+                    existing.getFieldLabel(), existing.getFieldType());
             return null;
         });
     }
 
     @Override
-    public void reorder(Long clientId, String fieldType, List<Long> orderedIds) {
+    public void reorder(Long groupId, String fieldType, List<Long> orderedIds) {
         String type = normalizeType(fieldType);
         if (orderedIds == null || orderedIds.isEmpty()) {
             throw new IllegalArgumentException("Ordered field list is required");
         }
-        Set<Long> ownedIds = new HashSet<>(configDao.findIdsByClientIdAndType(clientId, type));
+        Set<Long> ownedIds = new HashSet<>(configDao.findIdsByGroupIdAndType(groupId, type));
         if (orderedIds.size() != ownedIds.size() || !ownedIds.containsAll(orderedIds)) {
-            throw new IllegalArgumentException("One or more fields were not found for this client");
+            throw new IllegalArgumentException("One or more fields were not found for this group");
         }
         Set<Long> seen = new HashSet<>();
         for (Long id : orderedIds) {
@@ -164,17 +165,16 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
         withTransaction(conn -> {
             int order = 1;
             for (Long id : orderedIds) {
-                configDao.updateDisplayOrder(id, clientId, order++, conn);
+                configDao.updateDisplayOrder(id, groupId, order++, conn);
             }
             return null;
         });
     }
 
-    /** Scans the client's saved manual-value rows once and maps usage key -> dates. */
-    private Map<String, List<LocalDate>> scanUsedDates(Long clientId, Connection conn) {
+    private Map<String, List<LocalDate>> scanUsedDates(Long groupId, Connection conn) {
         List<Map<String, Object>> rows = conn != null
-                ? configDao.findManualValueRowsByClient(clientId, conn)
-                : configDao.findManualValueRowsByClient(clientId);
+                ? configDao.findManualValueRowsByGroup(groupId, conn)
+                : configDao.findManualValueRowsByGroup(groupId);
         Map<String, List<LocalDate>> used = new HashMap<>();
         for (Map<String, Object> row : rows) {
             LocalDate bookDate = (LocalDate) row.get("bookDate");
@@ -193,20 +193,6 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
                 used.computeIfAbsent(usageKey(type, entry.getLabel()), k -> new ArrayList<>()).add(bookDate);
             }
         }
-    }
-
-    private List<LocalDate> collectUsedDates(Long clientId, Connection conn, String type, String label) {
-        List<LocalDate> dates = new ArrayList<>();
-        List<Map<String, Object>> rows = configDao.findManualValueRowsByClient(clientId, conn);
-        String targetColumn = "DEBIT".equals(type) ? "manualDebitValues" : "manualCreditValues";
-        for (Map<String, Object> row : rows) {
-            String values = (String) row.get(targetColumn);
-            if (values != null && ManualValuesUtil.isUsed(values, label)) {
-                dates.add((LocalDate) row.get("bookDate"));
-            }
-        }
-        dates.sort(Comparator.reverseOrder());
-        return dates;
     }
 
     private Map<String, Object> toMap(CashBookFieldConfig config, boolean inUse, List<LocalDate> dates) {
@@ -252,30 +238,6 @@ public class CashBookFieldConfigServiceImpl implements CashBookFieldConfigServic
             throw new IllegalArgumentException("Tamil label must be at most 100 characters");
         }
         return trimmed;
-    }
-
-    private String buildDeleteGuardMessage(String label, List<LocalDate> dates) {
-        StringBuilder message = new StringBuilder("Cannot delete '").append(label).append("'.");
-        if (!dates.isEmpty()) {
-            StringBuilder listed = new StringBuilder();
-            int shown = Math.min(dates.size(), 5);
-            for (int i = 0; i < shown; i++) {
-                if (listed.length() > 0) {
-                    listed.append(", ");
-                }
-                listed.append(DATE_FORMAT.format(dates.get(i)));
-            }
-            message.append(" It has saved amounts on ").append(listed);
-            if (dates.size() > shown) {
-                message.append(" (and ").append(dates.size() - shown).append(" more)");
-            }
-            message.append(".");
-        } else {
-            message.append(" It has saved amounts on past entries.");
-        }
-        message.append(" Set the amount to 0 or blank and save on the Daily Cash Book first.");
-        message.append(" Past dates cannot be edited, so a field with saved amounts on a past date cannot be deleted.");
-        return message.toString();
     }
 
     private <T> T withTransaction(Function<Connection, T> action) {

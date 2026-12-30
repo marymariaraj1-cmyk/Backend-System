@@ -10,6 +10,7 @@ import com.billing.dto.BuyerDirectSaleLineDto;
 import com.billing.entity.BuyerLedger;
 import com.billing.service.BuyerDirectSaleEditService;
 import com.billing.service.LedgerSettlementService;
+import com.billing.util.ClosedLedgerSalesGuard;
 import com.billing.util.RoundOffUtil;
 import com.billing.util.SalesRecordType;
 import com.billing.util.SalesUtil;
@@ -86,12 +87,12 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
         if (salesDate == null || salesDate.trim().isEmpty()) {
             throw new IllegalArgumentException("Sales date is required");
         }
-        String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, buyerName.trim());
+        String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), buyerName.trim());
         if (buyerId == null) {
             throw new IllegalArgumentException("Buyer '" + buyerName + "' not found in Buyer Master.");
         }
         LocalDate date = SalesUtil.parseDate(salesDate);
-        List<Map<String, Object>> rows = intakeDirectSaleDao.findBuyerDirectRows(clientId, buyerId, date);
+        List<Map<String, Object>> rows = intakeDirectSaleDao.findBuyerDirectRows(com.billing.config.GroupContext.requireGroupId(), buyerId, date);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("buyerId", buyerId);
@@ -120,12 +121,12 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
         if (editedRows.isEmpty()) {
             throw new IllegalArgumentException("No edits to save");
         }
-        String buyerId = buyerMasterDao.findIdByNameAndClientId(clientId, request.getBuyerName().trim());
+        String buyerId = buyerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), request.getBuyerName().trim());
         if (buyerId == null) {
             throw new IllegalArgumentException("Buyer '" + request.getBuyerName() + "' not found in Buyer Master.");
         }
         LocalDate date = SalesUtil.parseDate(request.getSalesDate());
-        Set<String> flowerSet = flowerMasterDao.findNamesByClientId(clientId).stream()
+        Set<String> flowerSet = flowerMasterDao.findNamesByGroupId(com.billing.config.GroupContext.getGroupId()).stream()
                 .map(String::trim).map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
         boolean isDirect = isDirectPayment(request.getBuyerName().trim());
@@ -135,16 +136,11 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String buyerActive = buyerLedgerDao.findLedgerActive(clientId, buyerId, date, conn);
-            if (buyerActive == null || !"Y".equals(buyerActive)) {
-                throw new IllegalArgumentException("This sales date belongs to a settled ledger period and cannot be edited.");
-            }
-
             for (BuyerDirectSaleLineDto row : editedRows) {
                 if (row.getSalesId() == null) {
                     throw new IllegalArgumentException("Sales ID is required for each edited row");
                 }
-                Map<String, Object> existing = salesEditDao.findSalesRow(clientId, row.getSalesId());
+                Map<String, Object> existing = salesEditDao.findSalesRow(com.billing.config.GroupContext.requireGroupId(), row.getSalesId());
                 if (existing == null) {
                     throw new IllegalArgumentException("Sales record not found for SALES_ID=" + row.getSalesId());
                 }
@@ -154,6 +150,11 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
                 if (!SalesRecordType.isBuyerDirectSale(rowFarmerName, rowFarmerId, rowBuyerId)) {
                     throw new IllegalArgumentException("SALES_ID=" + row.getSalesId() + " is not a Buyer Direct Sale row.");
                 }
+                LocalDate rowDate = existing.get("salesDate") instanceof LocalDate
+                        ? (LocalDate) existing.get("salesDate") : date;
+                ClosedLedgerSalesGuard.assertBuyerSalesEditable(buyerLedgerDao,
+                        com.billing.config.GroupContext.getGroupId(), rowBuyerId != null ? rowBuyerId : buyerId,
+                        rowDate, row.getSalesId(), conn);
 
                 if (row.getFlowerType() == null || row.getFlowerType().trim().isEmpty()) {
                     throw new IllegalArgumentException("Flower type is required");
@@ -172,7 +173,7 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
                 BigDecimal newAmount = RoundOffUtil.round(new BigDecimal(row.getAmount().trim()));
                 BigDecimal delta = newAmount.subtract(oldAmount);
 
-                String flowerId = flowerMasterDao.findIdByNameAndClientId(clientId, row.getFlowerType().trim());
+                String flowerId = flowerMasterDao.findIdByNameAndGroupId(com.billing.config.GroupContext.getGroupId(), row.getFlowerType().trim());
                 BigDecimal weight = BigDecimal.ZERO;
                 BigDecimal rate = BigDecimal.ZERO;
                 if (row.getTotalWeight() != null && !row.getTotalWeight().trim().isEmpty()) {
@@ -187,13 +188,14 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
                     rate = BigDecimal.ZERO;
                 }
 
-                intakeDirectSaleDao.updateSalesRow(row.getSalesId(), clientId, row.getFlowerType().trim(),
+                intakeDirectSaleDao.updateSalesRow(row.getSalesId(), com.billing.config.GroupContext.requireGroupId(), row.getFlowerType().trim(),
                         weight, rate, newAmount, flowerId, row.getBagCount(), conn);
 
                 if (delta.compareTo(BigDecimal.ZERO) != 0) {
                     BuyerLedger ledger = new BuyerLedger();
                     ledger.setClientId(clientId);
                     ledger.setClientUsername(clientUsername);
+                    ledger.setGroupId(com.billing.config.GroupContext.requireGroupId());
                     ledger.setBuyerId(buyerId);
                     ledger.setBuyerName(existing.get("customerName") != null
                             ? String.valueOf(existing.get("customerName")) : request.getBuyerName().trim());
@@ -238,7 +240,7 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
         if (salesId == null) {
             throw new IllegalArgumentException("Sales ID is required");
         }
-        Map<String, Object> existing = salesEditDao.findSalesRow(clientId, salesId);
+        Map<String, Object> existing = salesEditDao.findSalesRow(com.billing.config.GroupContext.requireGroupId(), salesId);
         if (existing == null) {
             throw new IllegalArgumentException("Sales record not found for SALES_ID=" + salesId);
         }
@@ -258,24 +260,22 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String buyerActive = buyerLedgerDao.findLedgerActive(clientId, buyerId, salesDate, conn);
-            if (buyerActive == null || !"Y".equals(buyerActive)) {
-                throw new IllegalArgumentException("This sales date belongs to a settled ledger period and cannot be deleted.");
-            }
+            ClosedLedgerSalesGuard.assertBuyerSalesEditable(buyerLedgerDao,
+                    com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, salesId, conn);
 
             // Subtract the row amount from the buyer ledger and remove its SALES_ID.
             boolean isDirect = isDirectPayment(customerName);
             if (isDirect) {
-                buyerLedgerDao.decreaseCreditAmt(clientId, buyerId, salesDate, price, conn);
+                buyerLedgerDao.decreaseCreditAmt(com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, price, conn);
             } else {
-                buyerLedgerDao.decreaseDebitAmt(clientId, buyerId, salesDate, price, conn);
+                buyerLedgerDao.decreaseDebitAmt(com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, price, conn);
             }
-            BuyerLedger row = buyerLedgerDao.findRow(clientId, buyerId, salesDate, conn);
+            BuyerLedger row = buyerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, conn);
             String existingSalesIds = row != null ? row.getSalesIds() : null;
-            buyerLedgerDao.updateSalesIds(clientId, buyerId, salesDate, removeSalesId(existingSalesIds, salesId), conn);
-            buyerLedgerDao.deleteRowIfZero(clientId, buyerId, salesDate, conn);
+            buyerLedgerDao.updateSalesIds(com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, removeSalesId(existingSalesIds, salesId), conn);
+            buyerLedgerDao.deleteRowIfZero(com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, conn);
 
-            salesEditDao.deleteSalesRow(salesId, clientId, conn);
+            salesEditDao.deleteSalesRow(salesId, com.billing.config.GroupContext.requireGroupId(), conn);
 
             ledgerSettlementService.settleBuyerIfClosed(clientId, buyerId, salesDate, conn);
 

@@ -25,7 +25,7 @@ public class FlowerLootSaleEditDaoImpl implements FlowerLootSaleEditDao {
     private static final String FETCH_FLOWER_LOOT_SALE_ROWS_SQL =
             "SELECT SALES_ID, FARMER_ID, FARMER_NAME, BUYER_ID, CUST_NAME, TOTAL_WEIGHT, PERKG_RATE, PRICE, BAG_COUNT "
                     + "FROM BLOOMBUDDY_SALES "
-                    + "WHERE CLIENT_ID = ? AND FLOWER_TYPE = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND FLOWER_TYPE = ? AND SALES_DATE = ? "
                     + "AND ((FARMER_ID IS NULL AND FARMER_NAME IS NULL) "
                     + "     OR (BUYER_ID IS NULL AND CUST_NAME IS NULL)) "
                     + "ORDER BY SALES_ID";
@@ -33,13 +33,13 @@ public class FlowerLootSaleEditDaoImpl implements FlowerLootSaleEditDao {
     private static final String FIND_FARMER_DAY_ROWS_SQL =
             "SELECT SALES_ID, FARMER_NAME, PRICE "
                     + "FROM BLOOMBUDDY_SALES "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
                     + "AND BUYER_ID IS NULL AND CUST_NAME IS NULL "
                     + "ORDER BY SALES_ID";
 
     private static final String UPDATE_SALES_ROW_FARMER_NAME_SQL =
             "UPDATE BLOOMBUDDY_SALES SET FARMER_NAME = ?, FARMER_ID = ? "
-                    + "WHERE SALES_ID = ? AND CLIENT_ID = ?";
+                    + "WHERE SALES_ID = ? AND GROUP_ID = ?";
 
     private final DataSource dataSource;
 
@@ -48,13 +48,18 @@ public class FlowerLootSaleEditDaoImpl implements FlowerLootSaleEditDao {
         this.dataSource = dataSource;
     }
 
+    private Long resolveGroupId(Long groupId) {
+        return groupId != null ? groupId : com.billing.config.GroupContext.getGroupId();
+    }
+
     @Override
-    public List<Map<String, Object>> fetchFlowerLootSaleRows(Long clientId, String flowerType, LocalDate salesDate) {
-        logger.info("fetchFlowerLootSaleRows: clientId={}, flowerType={}, date={}", clientId, flowerType, salesDate);
+    public List<Map<String, Object>> fetchFlowerLootSaleRows(Long groupId, String flowerType, LocalDate salesDate) {
+        Long gid = resolveGroupId(groupId);
+        logger.info("fetchFlowerLootSaleRows: groupId={}, flowerType={}, date={}", gid, flowerType, salesDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FETCH_FLOWER_LOOT_SALE_ROWS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, gid);
             ps.setString(2, flowerType);
             ps.setDate(3, java.sql.Date.valueOf(salesDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -82,11 +87,12 @@ public class FlowerLootSaleEditDaoImpl implements FlowerLootSaleEditDao {
     }
 
     @Override
-    public List<Map<String, Object>> findFarmerDayRows(Long clientId, String farmerId, LocalDate salesDate, Connection conn) {
-        logger.info("findFarmerDayRows: clientId={}, farmerId={}, date={}", clientId, farmerId, salesDate);
+    public List<Map<String, Object>> findFarmerDayRows(Long groupId, String farmerId, LocalDate salesDate, Connection conn) {
+        Long gid = resolveGroupId(groupId);
+        logger.info("findFarmerDayRows: groupId={}, farmerId={}, date={}", gid, farmerId, salesDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(FIND_FARMER_DAY_ROWS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, gid);
             ps.setString(2, farmerId);
             ps.setDate(3, java.sql.Date.valueOf(salesDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -106,14 +112,15 @@ public class FlowerLootSaleEditDaoImpl implements FlowerLootSaleEditDao {
     }
 
     @Override
-    public void updateSalesRowFarmerName(Long salesId, Long clientId, String farmerName, String farmerId, Connection conn) {
-        logger.info("updateSalesRowFarmerName: salesId={}, clientId={}, farmerName={}, farmerId={}",
-                salesId, clientId, farmerName, farmerId);
+    public void updateSalesRowFarmerName(Long salesId, Long groupId, String farmerName, String farmerId, Connection conn) {
+        Long gid = resolveGroupId(groupId);
+        logger.info("updateSalesRowFarmerName: salesId={}, groupId={}, farmerName={}, farmerId={}",
+                salesId, gid, farmerName, farmerId);
         try (PreparedStatement ps = conn.prepareStatement(UPDATE_SALES_ROW_FARMER_NAME_SQL)) {
             ps.setString(1, farmerName);
             ps.setString(2, farmerId);
             ps.setLong(3, salesId);
-            ps.setLong(4, clientId);
+            ps.setLong(4, gid);
             int updated = ps.executeUpdate();
             if (updated == 0) {
                 throw new RuntimeException("No record found with SALES_ID=" + salesId);

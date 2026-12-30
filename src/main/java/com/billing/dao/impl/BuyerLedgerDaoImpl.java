@@ -30,8 +30,8 @@ public class BuyerLedgerDaoImpl implements BuyerLedgerDao {
     }
 
     private static final String INSERT_SQL =
-            "INSERT INTO BLOOMBUDDY_BUYER_LEDGER (CLIENT_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, SALES_IDS) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "INSERT INTO BLOOMBUDDY_BUYER_LEDGER (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, SALES_IDS) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     + "ON DUPLICATE KEY UPDATE "
                     + "DEBIT_AMT = DEBIT_AMT + VALUES(DEBIT_AMT), "
                     + "CREDIT_AMT = CREDIT_AMT + VALUES(CREDIT_AMT), "
@@ -41,118 +41,119 @@ public class BuyerLedgerDaoImpl implements BuyerLedgerDao {
                     + "ELSE CONCAT(SALES_IDS, ',', VALUES(SALES_IDS)) END";
 
     private static final String FIND_ROW_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, LEDGER_ACTIVE, SALES_IDS "
+            "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, LEDGER_ACTIVE, SALES_IDS "
                     + "FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY CASE WHEN LEDGER_ACTIVE = 'Y' THEN 0 ELSE 1 END ASC LIMIT 1";
 
     private static final String FIND_LATEST_BEFORE_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, LEDGER_ACTIVE, SALES_IDS "
+            "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, LEDGER_ACTIVE, SALES_IDS "
                     + "FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE < ? "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE < ? "
                     + "ORDER BY SALES_DATE DESC LIMIT 1";
 
     private static final String FIND_LATEST_NON_ZERO_DEBIT_BEFORE_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, LEDGER_ACTIVE, SALES_IDS "
+            "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, LEDGER_ACTIVE, SALES_IDS "
                     + "FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE < ? AND DEBIT_AMT > 0 "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE < ? AND DEBIT_AMT > 0 "
                     + "ORDER BY SALES_DATE DESC LIMIT 1";
 
     private static final String FIND_ALL_SQL =
-            "SELECT CLIENT_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, LEDGER_ACTIVE, SALES_IDS "
+            "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, BUYER_ID, BUYER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, DIS_AMT, LEDGER_ACTIVE, SALES_IDS "
                     + "FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? "
                     + "ORDER BY SALES_DATE ASC, BUYER_LEDGER_ID ASC";
 
     private static final String FIND_ACTIVE_SQL =
             "SELECT LEDGER_ACTIVE "
                     + "FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY CASE WHEN LEDGER_ACTIVE = 'Y' THEN 0 ELSE 1 END ASC LIMIT 1";
 
     private static final String DEACTIVATE_SQL =
             "UPDATE BLOOMBUDDY_BUYER_LEDGER y "
                     + "LEFT JOIN BLOOMBUDDY_BUYER_LEDGER n "
-                    + "  ON n.CLIENT_ID = y.CLIENT_ID AND n.BUYER_ID = y.BUYER_ID "
+                    + "  ON n.GROUP_ID = y.GROUP_ID AND n.BUYER_ID = y.BUYER_ID "
                     + "     AND n.SALES_DATE = y.SALES_DATE AND n.LEDGER_ACTIVE = 'N' "
                     + "SET y.LEDGER_ACTIVE = 'N' "
-                    + "WHERE y.CLIENT_ID = ? AND y.BUYER_ID = ? AND y.SALES_DATE <= ? AND y.LEDGER_ACTIVE = 'Y' "
+                    + "WHERE y.GROUP_ID = ? AND y.BUYER_ID = ? AND y.SALES_DATE <= ? AND y.LEDGER_ACTIVE = 'Y' "
                     + "  AND n.BUYER_ID IS NULL";
 
     private static final String MERGE_DEACTIVATED_SQL =
             "UPDATE BLOOMBUDDY_BUYER_LEDGER n "
                     + "JOIN BLOOMBUDDY_BUYER_LEDGER y "
-                    + "  ON n.CLIENT_ID = y.CLIENT_ID AND n.BUYER_ID = y.BUYER_ID AND n.SALES_DATE = y.SALES_DATE "
+                    + "  ON n.GROUP_ID = y.GROUP_ID AND n.BUYER_ID = y.BUYER_ID AND n.SALES_DATE = y.SALES_DATE "
                     + "SET n.DEBIT_AMT = COALESCE(n.DEBIT_AMT, 0) + COALESCE(y.DEBIT_AMT, 0), "
                     + "    n.CREDIT_AMT = COALESCE(n.CREDIT_AMT, 0) + COALESCE(y.CREDIT_AMT, 0), "
                     + "    n.DIS_AMT = COALESCE(n.DIS_AMT, 0) + COALESCE(y.DIS_AMT, 0), "
                     + "    n.SALES_IDS = CASE WHEN y.SALES_IDS IS NULL OR y.SALES_IDS = '' THEN n.SALES_IDS "
                     + "WHEN n.SALES_IDS IS NULL OR n.SALES_IDS = '' THEN y.SALES_IDS "
                     + "ELSE CONCAT(n.SALES_IDS, ',', y.SALES_IDS) END "
-                    + "WHERE n.CLIENT_ID = ? AND n.BUYER_ID = ? AND n.LEDGER_ACTIVE = 'N' "
-                    + "  AND y.CLIENT_ID = ? AND y.BUYER_ID = ? AND y.LEDGER_ACTIVE = 'Y' AND y.SALES_DATE <= ?";
+                    + "WHERE n.GROUP_ID = ? AND n.BUYER_ID = ? AND n.LEDGER_ACTIVE = 'N' "
+                    + "  AND y.GROUP_ID = ? AND y.BUYER_ID = ? AND y.LEDGER_ACTIVE = 'Y' AND y.SALES_DATE <= ?";
 
     private static final String DELETE_MERGED_SQL =
             "DELETE y FROM BLOOMBUDDY_BUYER_LEDGER y "
                     + "JOIN BLOOMBUDDY_BUYER_LEDGER n "
-                    + "  ON n.CLIENT_ID = y.CLIENT_ID AND n.BUYER_ID = y.BUYER_ID AND n.SALES_DATE = y.SALES_DATE "
-                    + "WHERE y.CLIENT_ID = ? AND y.BUYER_ID = ? AND y.LEDGER_ACTIVE = 'Y' "
-                    + "  AND n.CLIENT_ID = ? AND n.BUYER_ID = ? AND n.LEDGER_ACTIVE = 'N' AND y.SALES_DATE <= ?";
+                    + "  ON n.GROUP_ID = y.GROUP_ID AND n.BUYER_ID = y.BUYER_ID AND n.SALES_DATE = y.SALES_DATE "
+                    + "WHERE y.GROUP_ID = ? AND y.BUYER_ID = ? AND y.LEDGER_ACTIVE = 'Y' "
+                    + "  AND n.GROUP_ID = ? AND n.BUYER_ID = ? AND n.LEDGER_ACTIVE = 'N' AND y.SALES_DATE <= ?";
 
     private static final String FIND_LATEST_DATE_SQL =
             "SELECT MAX(SALES_DATE) AS LATEST_DATE "
                     + "FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ?";
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ?";
 
     private static final String UPDATE_OPENING_BALANCE_SQL =
             "UPDATE BLOOMBUDDY_BUYER_LEDGER SET OPENING_BALANCE = ? "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'N' "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'N' "
                     + "AND OPENING_BALANCE IS NULL";
 
     private static final String DECREASE_DEBIT_SQL =
             "UPDATE BLOOMBUDDY_BUYER_LEDGER SET DEBIT_AMT = DEBIT_AMT - ? "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String DECREASE_CREDIT_SQL =
             "UPDATE BLOOMBUDDY_BUYER_LEDGER SET CREDIT_AMT = CREDIT_AMT - ? "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String UPDATE_SALES_IDS_SQL =
             "UPDATE BLOOMBUDDY_BUYER_LEDGER SET SALES_IDS = ? "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String ADD_DISCOUNT_SQL =
             "UPDATE BLOOMBUDDY_BUYER_LEDGER SET DIS_AMT = COALESCE(DIS_AMT, 0) + ? "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String ADJUST_DEBIT_SQL =
             "UPDATE BLOOMBUDDY_BUYER_LEDGER SET DEBIT_AMT = DEBIT_AMT + ? "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String OPENING_BALANCE_SQL =
             "SELECT COALESCE(SUM(DEBIT_AMT), 0) - COALESCE(SUM(CREDIT_AMT), 0) AS OPENING_BALANCE "
                     + "FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND LEDGER_ACTIVE = 'Y'";
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND LEDGER_ACTIVE = 'Y'";
 
     private static final String FIND_SALES_IDS_SQL =
             "SELECT SALES_IDS "
                     + "FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY CASE WHEN LEDGER_ACTIVE = ? THEN 0 ELSE 1 END ASC LIMIT 1";
 
     @Override
     public BuyerLedger insert(BuyerLedger ledger, Connection conn) {
-        logger.info("insert: buyerId={}, clientId={}, debitAmt={}, creditAmt={}", ledger.getBuyerId(), ledger.getClientId(), ledger.getDebitAmt(), ledger.getCreditAmt());
+        logger.info("insert: buyerId={}, clientId={}, groupId={}, debitAmt={}, creditAmt={}", ledger.getBuyerId(), ledger.getClientId(), ledger.getGroupId(), ledger.getDebitAmt(), ledger.getCreditAmt());
         try (PreparedStatement ps = conn.prepareStatement(INSERT_SQL)) {
             ps.setLong(1, ledger.getClientId());
             ps.setString(2, ledger.getClientUsername());
-            ps.setString(3, ledger.getBuyerId());
-            ps.setString(4, ledger.getBuyerName());
-            ps.setDate(5, java.sql.Date.valueOf(ledger.getSalesDate()));
-            ps.setBigDecimal(6, ledger.getDebitAmt() != null ? ledger.getDebitAmt() : BigDecimal.ZERO);
-            ps.setBigDecimal(7, ledger.getCreditAmt() != null ? ledger.getCreditAmt() : BigDecimal.ZERO);
-            ps.setBigDecimal(8, ledger.getDisAmt() != null ? ledger.getDisAmt() : BigDecimal.ZERO);
-            ps.setString(9, ledger.getSalesIds());
+            ps.setLong(3, ledger.getGroupId());
+            ps.setString(4, ledger.getBuyerId());
+            ps.setString(5, ledger.getBuyerName());
+            ps.setDate(6, java.sql.Date.valueOf(ledger.getSalesDate()));
+            ps.setBigDecimal(7, ledger.getDebitAmt() != null ? ledger.getDebitAmt() : BigDecimal.ZERO);
+            ps.setBigDecimal(8, ledger.getCreditAmt() != null ? ledger.getCreditAmt() : BigDecimal.ZERO);
+            ps.setBigDecimal(9, ledger.getDisAmt() != null ? ledger.getDisAmt() : BigDecimal.ZERO);
+            ps.setString(10, ledger.getSalesIds());
             ps.executeUpdate();
             logger.info("insert: buyer ledger inserted/updated for buyerId={}, date={}", ledger.getBuyerId(), ledger.getSalesDate());
         } catch (SQLException e) {
@@ -454,7 +455,7 @@ public class BuyerLedgerDaoImpl implements BuyerLedgerDao {
 
     private static final String DELETE_ROW_IF_ZERO_SQL =
             "DELETE FROM BLOOMBUDDY_BUYER_LEDGER "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y' "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = 'Y' "
                     + "AND COALESCE(CREDIT_AMT, 0) = 0 AND COALESCE(DEBIT_AMT, 0) = 0 "
                     + "AND (SALES_IDS IS NULL OR TRIM(SALES_IDS) = '') "
                     + "AND (OPENING_BALANCE IS NULL OR COALESCE(OPENING_BALANCE, 0) = 0) "
@@ -479,6 +480,8 @@ public class BuyerLedgerDaoImpl implements BuyerLedgerDao {
         BuyerLedger ledger = new BuyerLedger();
         ledger.setClientId(rs.getLong("CLIENT_ID"));
         ledger.setClientUsername(rs.getString("CLIENT_USERNAME"));
+        long gid = rs.getLong("GROUP_ID");
+        ledger.setGroupId(rs.wasNull() ? null : gid);
         ledger.setBuyerId(rs.getString("BUYER_ID"));
         ledger.setBuyerName(rs.getString("BUYER_NAME"));
         ledger.setSalesDate(rs.getDate("SALES_DATE").toLocalDate());

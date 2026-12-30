@@ -18,20 +18,20 @@ public class SalesDaoImpl implements SalesDao {
     private static final Logger logger = LoggerFactory.getLogger(SalesDaoImpl.class);
 
     private static final String INSERT_SQL =
-            "INSERT INTO BLOOMBUDDY_SALES (CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PRICE, BUYER_ID, PERKG_RATE, CUST_NAME, DEBIT_CREDIT_FLAG, SALE_SLOT_ID, FLOWER_ID, BAG_COUNT) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            "INSERT INTO BLOOMBUDDY_SALES (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PRICE, BUYER_ID, PERKG_RATE, CUST_NAME, DEBIT_CREDIT_FLAG, SALE_SLOT_ID, FLOWER_ID, BAG_COUNT) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private static final String UPDATE_SQL =
-            "UPDATE BLOOMBUDDY_SALES SET CLIENT_ID=?, CLIENT_USERNAME=?, FARMER_ID=?, FARMER_NAME=?, SALES_DATE=?, FLOWER_TYPE=?, TOTAL_WEIGHT=?, PRICE=?, BUYER_ID=?, PERKG_RATE=?, CUST_NAME=?, DEBIT_CREDIT_FLAG=?, SALE_SLOT_ID=?, FLOWER_ID=?, BAG_COUNT=? "
-                    + "WHERE SALES_ID=? AND CLIENT_ID=?";
+            "UPDATE BLOOMBUDDY_SALES SET CLIENT_ID=?, CLIENT_USERNAME=?, GROUP_ID=?, FARMER_ID=?, FARMER_NAME=?, SALES_DATE=?, FLOWER_TYPE=?, TOTAL_WEIGHT=?, PRICE=?, BUYER_ID=?, PERKG_RATE=?, CUST_NAME=?, DEBIT_CREDIT_FLAG=?, SALE_SLOT_ID=?, FLOWER_ID=?, BAG_COUNT=? "
+                    + "WHERE SALES_ID=? AND GROUP_ID=?";
 
     private static final String SELECT_BY_ID_SQL =
-            "SELECT SALES_ID, CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PRICE, BUYER_ID, PERKG_RATE, CUST_NAME, DEBIT_CREDIT_FLAG, SALE_SLOT_ID, FLOWER_ID, BAG_COUNT "
-                    + "FROM BLOOMBUDDY_SALES WHERE SALES_ID=? AND CLIENT_ID=?";
+            "SELECT SALES_ID, CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PRICE, BUYER_ID, PERKG_RATE, CUST_NAME, DEBIT_CREDIT_FLAG, SALE_SLOT_ID, FLOWER_ID, BAG_COUNT "
+                    + "FROM BLOOMBUDDY_SALES WHERE SALES_ID=? AND GROUP_ID=?";
 
     private static final String SELECT_SQL =
-            "SELECT SALES_ID, CLIENT_ID, CLIENT_USERNAME, FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PRICE, BUYER_ID, PERKG_RATE, CUST_NAME, DEBIT_CREDIT_FLAG, SALE_SLOT_ID, FLOWER_ID, BAG_COUNT "
-                    + "FROM BLOOMBUDDY_SALES WHERE CLIENT_ID = ? AND FARMER_NAME = ? AND SALES_DATE = ? "
+            "SELECT SALES_ID, CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, FLOWER_TYPE, TOTAL_WEIGHT, PRICE, BUYER_ID, PERKG_RATE, CUST_NAME, DEBIT_CREDIT_FLAG, SALE_SLOT_ID, FLOWER_ID, BAG_COUNT "
+                    + "FROM BLOOMBUDDY_SALES WHERE GROUP_ID = ? AND FARMER_NAME = ? AND SALES_DATE = ? "
                     + "ORDER BY SALES_ID DESC";
 
     private final DataSource dataSource;
@@ -48,27 +48,33 @@ public class SalesDaoImpl implements SalesDao {
             logger.warn("saveBatch: empty list, nothing to insert");
             return new ArrayList<>();
         }
+        Long contextGroupId = com.billing.config.GroupContext.getGroupId();
         List<Long> generatedIds = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(INSERT_SQL, new String[]{"SALES_ID"})) {
             for (Sales sales : salesList) {
+                Long groupId = sales.getGroupId() != null ? sales.getGroupId() : contextGroupId;
+                if (groupId != null) {
+                    sales.setGroupId(groupId);
+                }
                 ps.setLong(1, sales.getClientId());
                 ps.setString(2, sales.getClientUsername());
-                ps.setString(3, sales.getFarmerId());
-                ps.setString(4, sales.getFarmerName());
-                ps.setDate(5, Date.valueOf(sales.getSalesDate()));
-                ps.setString(6, sales.getFlowerType());
-                ps.setBigDecimal(7, sales.getTotalWeight());
-                ps.setBigDecimal(8, sales.getPrice());
-                ps.setString(9, sales.getBuyerId());
-                ps.setBigDecimal(10, sales.getPerKgRate());
-                ps.setString(11, sales.getCustName());
-                ps.setString(12, sales.getDebitCreditFlag());
-                ps.setString(13, sales.getSaleSlotId());
-                ps.setString(14, sales.getFlowerId());
+                ps.setLong(3, groupId != null ? groupId : 0L);
+                ps.setString(4, sales.getFarmerId());
+                ps.setString(5, sales.getFarmerName());
+                ps.setDate(6, Date.valueOf(sales.getSalesDate()));
+                ps.setString(7, sales.getFlowerType());
+                ps.setBigDecimal(8, sales.getTotalWeight());
+                ps.setBigDecimal(9, sales.getPrice());
+                ps.setString(10, sales.getBuyerId());
+                ps.setBigDecimal(11, sales.getPerKgRate());
+                ps.setString(12, sales.getCustName());
+                ps.setString(13, sales.getDebitCreditFlag());
+                ps.setString(14, sales.getSaleSlotId());
+                ps.setString(15, sales.getFlowerId());
                 if (sales.getBagCount() != null) {
-                    ps.setInt(15, sales.getBagCount());
+                    ps.setInt(16, sales.getBagCount());
                 } else {
-                    ps.setNull(15, java.sql.Types.INTEGER);
+                    ps.setNull(16, java.sql.Types.INTEGER);
                 }
                 ps.addBatch();
             }
@@ -96,29 +102,31 @@ public class SalesDaoImpl implements SalesDao {
     @Override
     public Sales updateSales(Sales sales) {
         logger.info("updateSales: entering for salesId={}", sales.getSalesId());
+        Long groupId = sales.getGroupId() != null ? sales.getGroupId() : com.billing.config.GroupContext.getGroupId();
         try (Connection connection = dataSource.getConnection();
              PreparedStatement ps = connection.prepareStatement(UPDATE_SQL)) {
             ps.setLong(1, sales.getClientId());
             ps.setString(2, sales.getClientUsername());
-            ps.setString(3, sales.getFarmerId());
-            ps.setString(4, sales.getFarmerName());
-            ps.setDate(5, Date.valueOf(sales.getSalesDate()));
-            ps.setString(6, sales.getFlowerType());
-            ps.setBigDecimal(7, sales.getTotalWeight());
-            ps.setBigDecimal(8, sales.getPrice());
-            ps.setString(9, sales.getBuyerId());
-            ps.setBigDecimal(10, sales.getPerKgRate());
-            ps.setString(11, sales.getCustName());
-            ps.setString(12, sales.getDebitCreditFlag());
-            ps.setString(13, sales.getSaleSlotId());
-            ps.setString(14, sales.getFlowerId());
+            ps.setLong(3, groupId != null ? groupId : 0L);
+            ps.setString(4, sales.getFarmerId());
+            ps.setString(5, sales.getFarmerName());
+            ps.setDate(6, Date.valueOf(sales.getSalesDate()));
+            ps.setString(7, sales.getFlowerType());
+            ps.setBigDecimal(8, sales.getTotalWeight());
+            ps.setBigDecimal(9, sales.getPrice());
+            ps.setString(10, sales.getBuyerId());
+            ps.setBigDecimal(11, sales.getPerKgRate());
+            ps.setString(12, sales.getCustName());
+            ps.setString(13, sales.getDebitCreditFlag());
+            ps.setString(14, sales.getSaleSlotId());
+            ps.setString(15, sales.getFlowerId());
             if (sales.getBagCount() != null) {
-                ps.setInt(15, sales.getBagCount());
+                ps.setInt(16, sales.getBagCount());
             } else {
-                ps.setNull(15, java.sql.Types.INTEGER);
+                ps.setNull(16, java.sql.Types.INTEGER);
             }
-            ps.setLong(16, sales.getSalesId());
-            ps.setLong(17, sales.getClientId());
+            ps.setLong(17, sales.getSalesId());
+            ps.setLong(18, groupId != null ? groupId : 0L);
             int rowsAffected = ps.executeUpdate();
             logger.info("updateSales: rows affected = {}", rowsAffected);
             if (rowsAffected == 0) {
@@ -131,7 +139,7 @@ public class SalesDaoImpl implements SalesDao {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement ps = connection.prepareStatement(SELECT_BY_ID_SQL)) {
             ps.setLong(1, sales.getSalesId());
-            ps.setLong(2, sales.getClientId());
+            ps.setLong(2, groupId != null ? groupId : 0L);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     Sales updated = mapRow(rs);
@@ -147,13 +155,14 @@ public class SalesDaoImpl implements SalesDao {
     }
 
     @Override
-    public List<Sales> findByFarmerAndDate(Long clientId, String farmerName, java.time.LocalDate salesDate, int limit) {
-        logger.info("findByFarmerAndDate: entering for clientId={}, farmer={}, date={}, limit={}",
-                clientId, farmerName, salesDate, limit);
+    public List<Sales> findByFarmerAndDate(Long groupId, String farmerName, java.time.LocalDate salesDate, int limit) {
+        Long resolvedGroupId = groupId != null ? groupId : com.billing.config.GroupContext.getGroupId();
+        logger.info("findByFarmerAndDate: entering for groupId={}, farmer={}, date={}, limit={}",
+                resolvedGroupId, farmerName, salesDate, limit);
         List<Sales> result = new ArrayList<>();
         try (Connection connection = dataSource.getConnection();
              PreparedStatement ps = connection.prepareStatement(SELECT_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, resolvedGroupId != null ? resolvedGroupId : 0L);
             ps.setString(2, farmerName);
             ps.setDate(3, Date.valueOf(salesDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -176,6 +185,8 @@ public class SalesDaoImpl implements SalesDao {
         sales.setSalesId(rs.getLong("SALES_ID"));
         sales.setClientId(rs.getLong("CLIENT_ID"));
         sales.setClientUsername(rs.getString("CLIENT_USERNAME"));
+        long groupId = rs.getLong("GROUP_ID");
+        sales.setGroupId(rs.wasNull() ? null : groupId);
         sales.setFarmerId(rs.getString("FARMER_ID"));
         sales.setFarmerName(rs.getString("FARMER_NAME"));
         sales.setSalesDate(rs.getDate("SALES_DATE").toLocalDate());

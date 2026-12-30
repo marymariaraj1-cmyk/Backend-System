@@ -32,22 +32,22 @@ public class FarmerMasterServiceImpl implements FarmerMasterService {
     }
 
     @Override
-    public List<FarmerMaster> getFarmersByClientId(Long clientId) {
-        return farmerMasterDao.findByClientId(clientId);
+    public List<FarmerMaster> getFarmersByGroupId(Long groupId) {
+        return farmerMasterDao.findByGroupId(groupId);
     }
 
     @Override
-    public boolean existsByClientIdAndFarmerName(Long clientId, String farmerName) {
-        return farmerMasterDao.existsByClientIdAndFarmerName(clientId, farmerName);
+    public boolean existsByGroupIdAndFarmerName(Long groupId, String farmerName) {
+        return farmerMasterDao.existsByGroupIdAndFarmerName(groupId, farmerName);
     }
 
     @Override
-    public boolean existsByClientIdAndFarmerNameExcludingId(Long clientId, String farmerName, String farmerId) {
-        return farmerMasterDao.existsByClientIdAndFarmerNameExcludingId(clientId, farmerName, farmerId);
+    public boolean existsByGroupIdAndFarmerNameExcludingId(Long groupId, String farmerName, String farmerId) {
+        return farmerMasterDao.existsByGroupIdAndFarmerNameExcludingId(groupId, farmerName, farmerId);
     }
 
     @Override
-    public void deleteFarmer(String farmerId, Long clientId) {
-        farmerMasterDao.deleteById(farmerId, clientId);
+    public void deleteFarmer(String farmerId, Long groupId) {
+        farmerMasterDao.deleteById(farmerId, groupId);
     }
 }

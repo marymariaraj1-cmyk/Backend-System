@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.BuyerSalesReportService;
 import org.slf4j.Logger;
@@ -28,8 +28,7 @@ public class BuyerSalesByDateController {
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getSalesByDate(@RequestParam String buyerId,
                                                                                  @RequestParam String date,
                                                                                  @RequestParam(required = false) String ledgerActive) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
         try {
             if (buyerId == null || buyerId.trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Buyer id is required"));
@@ -38,7 +37,7 @@ public class BuyerSalesByDateController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Date is required"));
             }
             LocalDate salesDate = LocalDate.parse(date.trim());
-            List<Map<String, Object>> rows = buyerSalesReportService.getBuyerSalesByDate(clientId, clientUsername, buyerId, salesDate, ledgerActive);
+            List<Map<String, Object>> rows = buyerSalesReportService.getBuyerSalesByDate(groupId, buyerId, salesDate, ledgerActive);
             return ResponseEntity.ok(ApiResponse.success("OK", rows));
         } catch (Exception e) {
             logger.error("getSalesByDate: error", e);

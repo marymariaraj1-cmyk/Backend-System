@@ -6,6 +6,8 @@ import com.billing.dao.FarmerTransactionDao;
 import com.billing.dao.OpeningBalanceConfigDao;
 import com.billing.entity.FarmerLedger;
 import com.billing.entity.FarmerTransaction;
+import com.billing.mail.LedgerUpdatedEvent;
+import com.billing.mail.MailOutbox;
 import com.billing.service.FarmerAccountCheckService;
 import com.billing.service.LedgerSettlementService;
 import com.billing.util.RoundOffUtil;
@@ -18,6 +20,7 @@ import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,25 +38,29 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
     private final OpeningBalanceConfigDao openingBalanceConfigDao;
     private final LedgerSettlementService ledgerSettlementService;
     private final FarmerTransactionDao farmerTransactionDao;
+    private final MailOutbox mailOutbox;
 
     public FarmerAccountCheckServiceImpl(DataSource dataSource,
                                           FarmerLedgerDao farmerLedgerDao,
                                           FarmerLedgerReportDao farmerLedgerReportDao,
                                           OpeningBalanceConfigDao openingBalanceConfigDao,
                                           LedgerSettlementService ledgerSettlementService,
-                                          FarmerTransactionDao farmerTransactionDao) {
+                                          FarmerTransactionDao farmerTransactionDao,
+                                          MailOutbox mailOutbox) {
         this.dataSource = dataSource;
         this.farmerLedgerDao = farmerLedgerDao;
         this.farmerLedgerReportDao = farmerLedgerReportDao;
         this.openingBalanceConfigDao = openingBalanceConfigDao;
         this.ledgerSettlementService = ledgerSettlementService;
         this.farmerTransactionDao = farmerTransactionDao;
+        this.mailOutbox = mailOutbox;
     }
 
     @Override
     public List<Map<String, Object>> getActiveLedgerRows(Long clientId, String farmerId) {
-        logger.info("getActiveLedgerRows: clientId={}, farmerId={}", clientId, farmerId);
-        List<Map<String, Object>> allRows = farmerLedgerReportDao.findAll(clientId, "", farmerId);
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        logger.info("getActiveLedgerRows: groupId={}, farmerId={}", groupId, farmerId);
+        List<Map<String, Object>> allRows = farmerLedgerReportDao.findAll(groupId, farmerId);
         List<Map<String, Object>> activeRows = new ArrayList<>();
         for (Map<String, Object> row : allRows) {
             String la = row.get("ledgerActive") == null ? "Y" : ((String) row.get("ledgerActive")).trim();
@@ -75,9 +82,10 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         Connection conn = null;
         try {
             conn = dataSource.getConnection();
-            List<FarmerLedger> allRows = farmerLedgerDao.findAll(clientId, farmerId, conn);
-            BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(clientId, farmerId, conn);
-            LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(clientId, farmerId, conn);
+            Long groupId = com.billing.config.GroupContext.requireGroupId();
+            List<FarmerLedger> allRows = farmerLedgerDao.findAll(groupId, farmerId, conn);
+            BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(groupId, farmerId, conn);
+            LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(groupId, farmerId, conn);
 
             BigDecimal activeRunning = ZERO;
             boolean haveActive = false;
@@ -122,9 +130,10 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         Connection conn = null;
         try {
             conn = dataSource.getConnection();
-            List<FarmerLedger> allRows = farmerLedgerDao.findAll(clientId, farmerId, conn);
-            BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(clientId, farmerId, conn);
-            LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(clientId, farmerId, conn);
+            Long groupId = com.billing.config.GroupContext.requireGroupId();
+            List<FarmerLedger> allRows = farmerLedgerDao.findAll(groupId, farmerId, conn);
+            BigDecimal obValue = openingBalanceConfigDao.findFarmerOpeningBalance(groupId, farmerId, conn);
+            LocalDate obDate = openingBalanceConfigDao.findFarmerOpeningBalanceDate(groupId, farmerId, conn);
 
             BigDecimal running = ZERO;
             BigDecimal activeRunning = ZERO;
@@ -195,14 +204,17 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
             conn.setAutoCommit(false);
 
             deactivateSameDayRealRow(clientId, farmerId, today, conn);
+            // Mark existing active transactions of the closing ledger as N before inserting
+            // the new account-check transaction (Y), so same-date closed+reopened rows stay separate.
+            deactivateExistingFarmerTransactions(clientId, farmerId, today, conn);
 
             if (finalAmount.signum() < 0) {
                 BigDecimal amount = finalAmount.abs();
-                farmerLedgerDao.setSettlementDebitAmt(clientId, clientUsername, farmerId, farmerName, today, amount, conn);
+                farmerLedgerDao.setSettlementDebitAmt(com.billing.config.GroupContext.getGroupId(), clientUsername, farmerId, farmerName, today, amount, conn);
                 insertAccountCheckTransaction(clientId, clientUsername, farmerId, farmerName, today, ZERO, amount, conn);
             } else if (finalAmount.signum() > 0) {
                 BigDecimal amount = finalAmount.abs();
-                farmerLedgerDao.setSettlementCreditAmt(clientId, clientUsername, farmerId, farmerName, today, amount, conn);
+                farmerLedgerDao.setSettlementCreditAmt(com.billing.config.GroupContext.getGroupId(), clientUsername, farmerId, farmerName, today, amount, conn);
                 insertAccountCheckTransaction(clientId, clientUsername, farmerId, farmerName, today, amount, ZERO, conn);
             }
 
@@ -210,6 +222,7 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
 
             conn.commit();
             logger.info("commitDebitWrite: committed for farmerId={}, date={}", farmerId, today);
+            publishLedgerUpdated(clientId, farmerId, farmerName, today, finalAmount);
         } catch (Exception e) {
             logger.error("commitDebitWrite: transaction failed, rolling back", e);
             if (conn != null) {
@@ -229,7 +242,7 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
     }
 
     private void deactivateSameDayRealRow(Long clientId, String farmerId, LocalDate today, Connection conn) {
-        FarmerLedger todayRow = farmerLedgerDao.findRow(clientId, farmerId, today, conn);
+        FarmerLedger todayRow = farmerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
         if (todayRow == null || !isActive(todayRow.getLedgerActive())) {
             return;
         }
@@ -239,8 +252,36 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
             return;
         }
         logger.info("deactivateSameDayRealRow: deactivating same-day real ledger row for farmerId={}, date={}", farmerId, today);
-        farmerLedgerDao.deactivateLedgerRows(clientId, farmerId, today, conn);
-        farmerLedgerDao.mergeDeactivatedRows(clientId, farmerId, today, conn);
+        farmerLedgerDao.deactivateLedgerRows(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
+        farmerLedgerDao.mergeDeactivatedRows(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
+    }
+
+    private void deactivateExistingFarmerTransactions(Long clientId, String farmerId, LocalDate today, Connection conn) {
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        int updated = farmerTransactionDao.deactivateLedgerActive(groupId, farmerId, today, conn);
+        logger.info("deactivateExistingFarmerTransactions: farmerId={}, upToDate={}, deactivatedRows={}",
+                farmerId, today, updated);
+    }
+
+    private void publishLedgerUpdated(Long clientId, String farmerId, String farmerName,
+                                      LocalDate postedDate, BigDecimal finalAmount) {
+        try {
+            String direction = finalAmount.signum() > 0
+                    ? LedgerUpdatedEvent.DIRECTION_CREDIT
+                    : LedgerUpdatedEvent.DIRECTION_DEBIT;
+            mailOutbox.publishLedgerUpdated(new LedgerUpdatedEvent(
+                    com.billing.config.GroupContext.getGroupId(),
+                    clientId,
+                    farmerId,
+                    farmerName,
+                    postedDate,
+                    finalAmount.abs(),
+                    direction,
+                    LocalDateTime.now()));
+        } catch (Throwable t) {
+            logger.warn("publishLedgerUpdated: mail event skipped for farmerId={}: {}",
+                    farmerId, t.toString());
+        }
     }
 
     private void insertAccountCheckTransaction(Long clientId, String clientUsername, String farmerId, String farmerName,
@@ -249,6 +290,7 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         FarmerTransaction txn = new FarmerTransaction();
         txn.setClientId(clientId);
         txn.setClientUsername(clientUsername);
+        txn.setGroupId(com.billing.config.GroupContext.requireGroupId());
         txn.setFarmerId(farmerId);
         txn.setFarmerName(farmerName);
         txn.setTransactionDate(transactionDate);
@@ -256,6 +298,7 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         txn.setExcessDebitAmt(excessDebitAmt);
         txn.setDebAmt(ZERO);
         txn.setPaymentMode("C");
+        txn.setLedgerActive("Y");
         farmerTransactionDao.insert(txn, conn);
         logger.info("insertAccountCheckTransaction: farmer transaction inserted for farmerId={}, date={}, cashPaidAmt={}, excessDebitAmt={}",
                 farmerId, transactionDate, cashPaidAmt, excessDebitAmt);

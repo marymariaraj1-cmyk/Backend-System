@@ -11,12 +11,14 @@ public class BuyerTransaction {
     private Long buyerTransactionId;
     private Long clientId;
     private String clientUsername;
+    private Long groupId;
     private String buyerId;
     private String buyerName;
     private LocalDate transactionDate;
     private BigDecimal cashPaidAmt;
     private BigDecimal disAmt;
     private String paymentMode;
+    private String ledgerActive;
 
     public BuyerTransaction() {
     }
@@ -43,6 +45,14 @@ public class BuyerTransaction {
 
     public void setClientUsername(String clientUsername) {
         this.clientUsername = clientUsername;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
     }
 
     public String getBuyerId() {
@@ -91,5 +101,13 @@ public class BuyerTransaction {
 
     public void setPaymentMode(String paymentMode) {
         this.paymentMode = paymentMode;
+    }
+
+    public String getLedgerActive() {
+        return ledgerActive;
+    }
+
+    public void setLedgerActive(String ledgerActive) {
+        this.ledgerActive = ledgerActive;
     }
 }

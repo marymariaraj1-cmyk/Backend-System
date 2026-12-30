@@ -16,6 +16,15 @@ public interface FarmerTransactionDao {
 
     List<java.math.BigDecimal> findDebAmts(Long clientId, String farmerId, LocalDate transactionDate);
 
+    List<java.math.BigDecimal> findDebAmts(Long clientId, String farmerId, LocalDate transactionDate, String ledgerActive);
+
+    /**
+     * Sums DEB_AMT (sales-entry / transaction Debit Amount, excluding EXCESS_DEBIT_AMT)
+     * for the given farmer/date scoped to the active ledger (LEDGER_ACTIVE = ? or legacy NULL).
+     * Used by the ledger-specific farmer popup.
+     */
+    java.math.BigDecimal sumDebitAmtByActive(Long groupId, String farmerId, LocalDate transactionDate, String ledgerActive);
+
     java.math.BigDecimal findLatestCashPaid(Long clientId, String farmerId, LocalDate transactionDate);
 
     FarmerTransaction findById(Long clientId, Long farmerTransactionId, Connection conn);
@@ -24,6 +33,12 @@ public interface FarmerTransactionDao {
                       java.math.BigDecimal debAmt, String paymentMode, Connection conn);
 
     int deleteById(Long clientId, Long farmerTransactionId, Connection conn);
+
+    /**
+     * Marks active (Y) transaction rows up to upToDate as inactive (N) when a farmer ledger
+     * is closed/inactivated by Farmer Account Check, so a later active transaction is separate.
+     */
+    int deactivateLedgerActive(Long groupId, String farmerId, LocalDate upToDate, Connection conn);
 
     /**
      * Sets total debit amount for the given farmer and date to match newTotalDebit.

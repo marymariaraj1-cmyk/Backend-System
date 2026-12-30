@@ -1,5 +1,6 @@
 package com.billing.controller;
 
+import com.billing.config.GroupContext;
 import com.billing.config.SessionConfig;
 import com.billing.dto.ApiResponse;
 import com.billing.dto.SalesLineDto;
@@ -29,26 +30,29 @@ public class SalesController {
 
     @GetMapping("/master-data")
     public ResponseEntity<ApiResponse<Map<String, List<String>>>> getMasterData() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        Map<String, List<String>> data = salesService.getMasterNames(clientId);
+        Long groupId = GroupContext.getGroupId();
+        Long clientId = GroupContext.getClientId();
+        Map<String, List<String>> data = salesService.getMasterNames(groupId, clientId);
         return ResponseEntity.ok(ApiResponse.success("OK", data));
     }
 
     @GetMapping("/autocomplete")
     public ResponseEntity<ApiResponse<List<String>>> autocomplete(@RequestParam String field,
                                                                   @RequestParam(required = false) String query) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        logger.debug("autocomplete: field={}, query={}, clientId={}", field, query, clientId);
-        List<String> suggestions = salesService.getAutocompleteSuggestions(field, query, clientId);
+        Long groupId = GroupContext.getGroupId();
+        Long clientId = GroupContext.getClientId();
+        logger.debug("autocomplete: field={}, query={}, groupId={}, clientId={}", field, query, groupId, clientId);
+        List<String> suggestions = salesService.getAutocompleteSuggestions(field, query, groupId, clientId);
         return ResponseEntity.ok(ApiResponse.success("OK", suggestions));
     }
 
     @PostMapping("/save")
     public ResponseEntity<ApiResponse<List<Sales>>> save(@RequestBody SalesRequestDto request) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
-        logger.info("save: received sales entry for farmer={}, rows={}, clientId={}",
-                request.getFarmerName(), request.getRows() == null ? 0 : request.getRows().size(), clientId);
+        Long groupId = GroupContext.getGroupId();
+        Long clientId = GroupContext.getClientId();
+        String clientUsername = GroupContext.getUsername();
+        logger.info("save: received sales entry for farmer={}, rows={}, groupId={}, clientId={}",
+                request.getFarmerName(), request.getRows() == null ? 0 : request.getRows().size(), groupId, clientId);
         List<SalesService.SalesLineInput> lines = new ArrayList<>();
         if (request.getRows() != null) {
             for (SalesLineDto dto : request.getRows()) {
@@ -64,7 +68,7 @@ public class SalesController {
         }
         List<Sales> saved = salesService.saveSales(
                 request.getFarmerName(), request.getSalesDate(), lines,
-                clientId, clientUsername,
+                groupId, clientId, clientUsername,
                 request.getTotalSalesAmt(), request.getCommissionAmt(), request.getNetAmount(),
                 request.getFinalTotal(), request.getDebitAmount());
         return ResponseEntity.ok(ApiResponse.success("Sales saved successfully", saved));

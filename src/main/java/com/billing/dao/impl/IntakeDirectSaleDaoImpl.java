@@ -27,32 +27,32 @@ public class IntakeDirectSaleDaoImpl implements IntakeDirectSaleDao {
     private static final String FIND_FARMER_DAY_ROWS_ALL_SQL =
             "SELECT SALES_ID, FARMER_ID, FARMER_NAME, BUYER_ID, CUST_NAME, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, BAG_COUNT "
                     + "FROM BLOOMBUDDY_SALES "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY SALES_ID";
 
     private static final String FIND_FLOWER_INTAKE_ROWS_SQL =
             "SELECT SALES_ID, FARMER_ID, FARMER_NAME, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, BAG_COUNT "
                     + "FROM BLOOMBUDDY_SALES "
-                    + "WHERE CLIENT_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
                     + "AND BUYER_ID IS NULL AND CUST_NAME = ? "
                     + "ORDER BY SALES_ID";
 
     private static final String FIND_BUYER_DIRECT_ROWS_SQL =
             "SELECT SALES_ID, BUYER_ID, CUST_NAME, FARMER_NAME, FLOWER_TYPE, TOTAL_WEIGHT, PERKG_RATE, PRICE, BAG_COUNT "
                     + "FROM BLOOMBUDDY_SALES "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
                     + "AND FARMER_ID IS NULL AND FARMER_NAME = ? "
                     + "ORDER BY SALES_ID";
 
     private static final String FIND_BUYER_DAY_ROWS_ALL_SQL =
             "SELECT SALES_ID, BUYER_ID, CUST_NAME, FARMER_ID, PRICE "
                     + "FROM BLOOMBUDDY_SALES "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY SALES_ID";
 
     private static final String UPDATE_SALES_ROW_SQL =
             "UPDATE BLOOMBUDDY_SALES SET FLOWER_TYPE = ?, TOTAL_WEIGHT = ?, PERKG_RATE = ?, PRICE = ?, "
-                    + "FLOWER_ID = ?, BAG_COUNT = ? WHERE SALES_ID = ? AND CLIENT_ID = ?";
+                    + "FLOWER_ID = ?, BAG_COUNT = ? WHERE SALES_ID = ? AND GROUP_ID = ?";
 
     private final DataSource dataSource;
 
@@ -61,11 +61,16 @@ public class IntakeDirectSaleDaoImpl implements IntakeDirectSaleDao {
         this.dataSource = dataSource;
     }
 
+    private Long resolveGroupId(Long groupId) {
+        return groupId != null ? groupId : com.billing.config.GroupContext.getGroupId();
+    }
+
     @Override
-    public List<Map<String, Object>> findFarmerDayRowsAll(Long clientId, String farmerId, LocalDate salesDate, Connection conn) {
+    public List<Map<String, Object>> findFarmerDayRowsAll(Long groupId, String farmerId, LocalDate salesDate, Connection conn) {
+        Long gid = resolveGroupId(groupId);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(FIND_FARMER_DAY_ROWS_ALL_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, gid);
             ps.setString(2, farmerId);
             ps.setDate(3, java.sql.Date.valueOf(salesDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -81,12 +86,13 @@ public class IntakeDirectSaleDaoImpl implements IntakeDirectSaleDao {
     }
 
     @Override
-    public List<Map<String, Object>> findFlowerIntakeRows(Long clientId, String farmerId, LocalDate salesDate) {
-        logger.info("findFlowerIntakeRows: clientId={}, farmerId={}, date={}", clientId, farmerId, salesDate);
+    public List<Map<String, Object>> findFlowerIntakeRows(Long groupId, String farmerId, LocalDate salesDate) {
+        Long gid = resolveGroupId(groupId);
+        logger.info("findFlowerIntakeRows: groupId={}, farmerId={}, date={}", gid, farmerId, salesDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_FLOWER_INTAKE_ROWS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, gid);
             ps.setString(2, farmerId);
             ps.setDate(3, java.sql.Date.valueOf(salesDate));
             ps.setString(4, SalesRecordType.FLOWER_INTAKE_SALE_MARKER);
@@ -104,12 +110,13 @@ public class IntakeDirectSaleDaoImpl implements IntakeDirectSaleDao {
     }
 
     @Override
-    public List<Map<String, Object>> findBuyerDirectRows(Long clientId, String buyerId, LocalDate salesDate) {
-        logger.info("findBuyerDirectRows: clientId={}, buyerId={}, date={}", clientId, buyerId, salesDate);
+    public List<Map<String, Object>> findBuyerDirectRows(Long groupId, String buyerId, LocalDate salesDate) {
+        Long gid = resolveGroupId(groupId);
+        logger.info("findBuyerDirectRows: groupId={}, buyerId={}, date={}", gid, buyerId, salesDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_BUYER_DIRECT_ROWS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, gid);
             ps.setString(2, buyerId);
             ps.setDate(3, java.sql.Date.valueOf(salesDate));
             ps.setString(4, SalesRecordType.BUYER_DIRECT_SALE_MARKER);
@@ -127,10 +134,11 @@ public class IntakeDirectSaleDaoImpl implements IntakeDirectSaleDao {
     }
 
     @Override
-    public List<Map<String, Object>> findBuyerDayRowsAll(Long clientId, String buyerId, LocalDate salesDate, Connection conn) {
+    public List<Map<String, Object>> findBuyerDayRowsAll(Long groupId, String buyerId, LocalDate salesDate, Connection conn) {
+        Long gid = resolveGroupId(groupId);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(FIND_BUYER_DAY_ROWS_ALL_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, gid);
             ps.setString(2, buyerId);
             ps.setDate(3, java.sql.Date.valueOf(salesDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -152,9 +160,10 @@ public class IntakeDirectSaleDaoImpl implements IntakeDirectSaleDao {
     }
 
     @Override
-    public void updateSalesRow(Long salesId, Long clientId, String flowerType, BigDecimal totalWeight,
+    public void updateSalesRow(Long salesId, Long groupId, String flowerType, BigDecimal totalWeight,
                                BigDecimal perKgRate, BigDecimal price, String flowerId, Integer bagCount,
                                Connection conn) {
+        Long gid = resolveGroupId(groupId);
         try (PreparedStatement ps = conn.prepareStatement(UPDATE_SALES_ROW_SQL)) {
             ps.setString(1, flowerType);
             ps.setBigDecimal(2, totalWeight);
@@ -167,7 +176,7 @@ public class IntakeDirectSaleDaoImpl implements IntakeDirectSaleDao {
                 ps.setInt(6, bagCount);
             }
             ps.setLong(7, salesId);
-            ps.setLong(8, clientId);
+            ps.setLong(8, gid);
             int updated = ps.executeUpdate();
             if (updated == 0) {
                 throw new RuntimeException("No record found with SALES_ID=" + salesId);

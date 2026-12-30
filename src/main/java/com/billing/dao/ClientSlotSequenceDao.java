@@ -6,5 +6,5 @@ public interface ClientSlotSequenceDao {
 
     void ensureTable(Connection conn);
 
-    int nextSlotNumber(Long clientId, String clientUsername, Connection conn);
+    int nextSlotNumber(Long clientId, String clientUsername, Long groupId, Connection conn);
 }

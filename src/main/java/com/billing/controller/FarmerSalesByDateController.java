@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.FarmerSalesReportService;
 import org.slf4j.Logger;
@@ -29,8 +29,7 @@ public class FarmerSalesByDateController {
                                                                            @RequestParam String date,
                                                                            @RequestParam(required = false) String ledgerActive,
                                                                            @RequestParam(required = false) BigDecimal creditAmt) {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
         try {
             if (farmerId == null || farmerId.trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Farmer id is required"));
@@ -39,7 +38,7 @@ public class FarmerSalesByDateController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Date is required"));
             }
             LocalDate salesDate = LocalDate.parse(date.trim());
-            Map<String, Object> result = farmerSalesReportService.getFarmerSalesByDate(clientId, clientUsername, farmerId, salesDate, ledgerActive, creditAmt);
+            Map<String, Object> result = farmerSalesReportService.getFarmerSalesByDate(groupId, farmerId, salesDate, ledgerActive, creditAmt);
             return ResponseEntity.ok(ApiResponse.success("OK", result));
         } catch (Exception e) {
             logger.error("getSalesByDate: error", e);

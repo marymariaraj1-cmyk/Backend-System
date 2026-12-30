@@ -10,15 +10,15 @@ public interface FarmerMasterDao {
 
     FarmerMaster findById(String farmerId);
 
-    List<FarmerMaster> findByClientId(Long clientId);
+    List<FarmerMaster> findByGroupId(Long groupId);
 
-    boolean existsByClientIdAndFarmerName(Long clientId, String farmerName);
+    boolean existsByGroupIdAndFarmerName(Long groupId, String farmerName);
 
-    boolean existsByClientIdAndFarmerNameExcludingId(Long clientId, String farmerName, String farmerId);
+    boolean existsByGroupIdAndFarmerNameExcludingId(Long groupId, String farmerName, String farmerId);
 
-    List<String> findNamesByClientId(Long clientId);
+    List<String> findNamesByGroupId(Long groupId);
 
-    String findIdByNameAndClientId(Long clientId, String farmerName);
+    String findIdByNameAndGroupId(Long groupId, String farmerName);
 
-    void deleteById(String farmerId, Long clientId);
+    void deleteById(String farmerId, Long groupId);
 }

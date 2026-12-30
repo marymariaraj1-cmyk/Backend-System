@@ -13,7 +13,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,63 +23,63 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
 
     private static final Logger logger = LoggerFactory.getLogger(CashBookFieldConfigDaoImpl.class);
 
-    private static final String FIND_BY_CLIENT_SQL =
-            "SELECT FIELD_CONFIG_ID, CLIENT_ID, CLIENT_USERNAME, FIELD_LABEL, FIELD_LABEL_TA, " +
+    private static final String FIND_BY_GROUP_SQL =
+            "SELECT FIELD_CONFIG_ID, CLIENT_ID, GROUP_ID, CLIENT_USERNAME, FIELD_LABEL, FIELD_LABEL_TA, " +
             "FIELD_TYPE, DISPLAY_ORDER, CREATED_BY, CREATED_DATE, UPDATED_BY, UPDATED_DATE " +
             "FROM BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "WHERE CLIENT_ID = ? ORDER BY FIELD_TYPE ASC, DISPLAY_ORDER ASC";
+            "WHERE GROUP_ID = ? ORDER BY FIELD_TYPE ASC, DISPLAY_ORDER ASC";
 
-    private static final String FIND_BY_CLIENT_AND_TYPE_SQL =
-            "SELECT FIELD_CONFIG_ID, CLIENT_ID, CLIENT_USERNAME, FIELD_LABEL, FIELD_LABEL_TA, " +
+    private static final String FIND_BY_GROUP_AND_TYPE_SQL =
+            "SELECT FIELD_CONFIG_ID, CLIENT_ID, GROUP_ID, CLIENT_USERNAME, FIELD_LABEL, FIELD_LABEL_TA, " +
             "FIELD_TYPE, DISPLAY_ORDER, CREATED_BY, CREATED_DATE, UPDATED_BY, UPDATED_DATE " +
             "FROM BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "WHERE CLIENT_ID = ? AND FIELD_TYPE = ? ORDER BY DISPLAY_ORDER ASC";
+            "WHERE GROUP_ID = ? AND FIELD_TYPE = ? ORDER BY DISPLAY_ORDER ASC";
 
-    private static final String FIND_BY_ID_AND_CLIENT_SQL =
-            "SELECT FIELD_CONFIG_ID, CLIENT_ID, CLIENT_USERNAME, FIELD_LABEL, FIELD_LABEL_TA, " +
+    private static final String FIND_BY_ID_AND_GROUP_SQL =
+            "SELECT FIELD_CONFIG_ID, CLIENT_ID, GROUP_ID, CLIENT_USERNAME, FIELD_LABEL, FIELD_LABEL_TA, " +
             "FIELD_TYPE, DISPLAY_ORDER, CREATED_BY, CREATED_DATE, UPDATED_BY, UPDATED_DATE " +
             "FROM BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "WHERE FIELD_CONFIG_ID = ? AND CLIENT_ID = ?";
+            "WHERE FIELD_CONFIG_ID = ? AND GROUP_ID = ?";
 
-    private static final String FIND_IDS_BY_CLIENT_AND_TYPE_SQL =
+    private static final String FIND_IDS_BY_GROUP_AND_TYPE_SQL =
             "SELECT FIELD_CONFIG_ID FROM BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "WHERE CLIENT_ID = ? AND FIELD_TYPE = ?";
+            "WHERE GROUP_ID = ? AND FIELD_TYPE = ?";
 
-    private static final String COUNT_BY_CLIENT_AND_TYPE_SQL =
+    private static final String COUNT_BY_GROUP_AND_TYPE_SQL =
             "SELECT COUNT(*) FROM BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "WHERE CLIENT_ID = ? AND FIELD_TYPE = ?";
+            "WHERE GROUP_ID = ? AND FIELD_TYPE = ?";
 
-    private static final String COUNT_BY_CLIENT_AND_TYPE_AND_LABEL_SQL =
+    private static final String COUNT_BY_GROUP_AND_TYPE_AND_LABEL_SQL =
             "SELECT COUNT(*) FROM BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "WHERE CLIENT_ID = ? AND FIELD_TYPE = ? AND LOWER(FIELD_LABEL) = LOWER(?)";
+            "WHERE GROUP_ID = ? AND FIELD_TYPE = ? AND LOWER(FIELD_LABEL) = LOWER(?)";
 
     private static final String MAX_DISPLAY_ORDER_SQL =
             "SELECT COALESCE(MAX(DISPLAY_ORDER), 0) FROM BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "WHERE CLIENT_ID = ? AND FIELD_TYPE = ?";
+            "WHERE GROUP_ID = ? AND FIELD_TYPE = ?";
 
     private static final String MANUAL_VALUE_ROWS_SQL =
             "SELECT BOOK_DATE, MANUAL_DEBIT_VALUES, MANUAL_CREDIT_VALUES " +
             "FROM BLOOMBUDDY_DAILY_CASH_BOOK " +
-            "WHERE CLIENT_ID = ? AND (MANUAL_DEBIT_VALUES IS NOT NULL OR MANUAL_CREDIT_VALUES IS NOT NULL)";
+            "WHERE GROUP_ID = ? AND (MANUAL_DEBIT_VALUES IS NOT NULL OR MANUAL_CREDIT_VALUES IS NOT NULL)";
 
     private static final String INSERT_SQL =
             "INSERT INTO BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "(CLIENT_ID, CLIENT_USERNAME, FIELD_LABEL, FIELD_LABEL_TA, FIELD_TYPE, DISPLAY_ORDER, " +
+            "(CLIENT_ID, GROUP_ID, CLIENT_USERNAME, FIELD_LABEL, FIELD_LABEL_TA, FIELD_TYPE, DISPLAY_ORDER, " +
             "CREATED_BY, CREATED_DATE, UPDATED_BY, UPDATED_DATE) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private static final String UPDATE_SQL =
             "UPDATE BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
             "SET FIELD_LABEL = ?, FIELD_LABEL_TA = ?, UPDATED_BY = ?, UPDATED_DATE = ? " +
-            "WHERE FIELD_CONFIG_ID = ? AND CLIENT_ID = ?";
+            "WHERE FIELD_CONFIG_ID = ? AND GROUP_ID = ?";
 
     private static final String DELETE_SQL =
             "DELETE FROM BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG " +
-            "WHERE FIELD_CONFIG_ID = ? AND CLIENT_ID = ?";
+            "WHERE FIELD_CONFIG_ID = ? AND GROUP_ID = ?";
 
     private static final String UPDATE_DISPLAY_ORDER_SQL =
             "UPDATE BLOOMBUDDY_DAILY_CASH_BOOK_FIELD_CONFIG SET DISPLAY_ORDER = ? " +
-            "WHERE FIELD_CONFIG_ID = ? AND CLIENT_ID = ?";
+            "WHERE FIELD_CONFIG_ID = ? AND GROUP_ID = ?";
 
     private final DataSource dataSource;
 
@@ -89,10 +88,10 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
     }
 
     @Override
-    public List<CashBookFieldConfig> findByClientId(Long clientId) {
+    public List<CashBookFieldConfig> findByGroupId(Long groupId) {
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(FIND_BY_CLIENT_SQL)) {
-            ps.setLong(1, clientId);
+             PreparedStatement ps = conn.prepareStatement(FIND_BY_GROUP_SQL)) {
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 List<CashBookFieldConfig> rows = new ArrayList<>();
                 while (rs.next()) {
@@ -101,16 +100,16 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
                 return rows;
             }
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig findByClientId: SQL exception", e);
+            logger.error("CashBookFieldConfig findByGroupId: SQL exception", e);
             throw new RuntimeException("Failed to load field configuration", e);
         }
     }
 
     @Override
-    public List<CashBookFieldConfig> findByClientIdAndType(Long clientId, String fieldType) {
+    public List<CashBookFieldConfig> findByGroupIdAndType(Long groupId, String fieldType) {
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(FIND_BY_CLIENT_AND_TYPE_SQL)) {
-            ps.setLong(1, clientId);
+             PreparedStatement ps = conn.prepareStatement(FIND_BY_GROUP_AND_TYPE_SQL)) {
+            ps.setLong(1, groupId);
             ps.setString(2, fieldType);
             try (ResultSet rs = ps.executeQuery()) {
                 List<CashBookFieldConfig> rows = new ArrayList<>();
@@ -120,52 +119,52 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
                 return rows;
             }
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig findByClientIdAndType: SQL exception", e);
+            logger.error("CashBookFieldConfig findByGroupIdAndType: SQL exception", e);
             throw new RuntimeException("Failed to load field configuration", e);
         }
     }
 
     @Override
-    public CashBookFieldConfig findByIdAndClientId(Long fieldConfigId, Long clientId) {
+    public CashBookFieldConfig findByIdAndGroupId(Long fieldConfigId, Long groupId) {
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(FIND_BY_ID_AND_CLIENT_SQL)) {
+             PreparedStatement ps = conn.prepareStatement(FIND_BY_ID_AND_GROUP_SQL)) {
             ps.setLong(1, fieldConfigId);
-            ps.setLong(2, clientId);
+            ps.setLong(2, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return mapRow(rs);
                 }
             }
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig findByIdAndClientId: SQL exception", e);
+            logger.error("CashBookFieldConfig findByIdAndGroupId: SQL exception", e);
             throw new RuntimeException("Failed to load field configuration", e);
         }
         return null;
     }
 
     @Override
-    public CashBookFieldConfig findByIdAndClientId(Long fieldConfigId, Long clientId, Connection conn) {
-        try (PreparedStatement ps = conn.prepareStatement(FIND_BY_ID_AND_CLIENT_SQL)) {
+    public CashBookFieldConfig findByIdAndGroupId(Long fieldConfigId, Long groupId, Connection conn) {
+        try (PreparedStatement ps = conn.prepareStatement(FIND_BY_ID_AND_GROUP_SQL)) {
             ps.setLong(1, fieldConfigId);
-            ps.setLong(2, clientId);
+            ps.setLong(2, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return mapRow(rs);
                 }
             }
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig findByIdAndClientId (conn): SQL exception", e);
+            logger.error("CashBookFieldConfig findByIdAndGroupId (conn): SQL exception", e);
             throw new RuntimeException("Failed to load field configuration", e);
         }
         return null;
     }
 
     @Override
-    public List<Long> findIdsByClientIdAndType(Long clientId, String fieldType) {
+    public List<Long> findIdsByGroupIdAndType(Long groupId, String fieldType) {
         List<Long> ids = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(FIND_IDS_BY_CLIENT_AND_TYPE_SQL)) {
-            ps.setLong(1, clientId);
+             PreparedStatement ps = conn.prepareStatement(FIND_IDS_BY_GROUP_AND_TYPE_SQL)) {
+            ps.setLong(1, groupId);
             ps.setString(2, fieldType);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -173,17 +172,17 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
                 }
             }
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig findIdsByClientIdAndType: SQL exception", e);
+            logger.error("CashBookFieldConfig findIdsByGroupIdAndType: SQL exception", e);
             throw new RuntimeException("Failed to load field configuration", e);
         }
         return ids;
     }
 
     @Override
-    public int countByClientIdAndType(Long clientId, String fieldType) {
+    public int countByGroupIdAndType(Long groupId, String fieldType) {
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(COUNT_BY_CLIENT_AND_TYPE_SQL)) {
-            ps.setLong(1, clientId);
+             PreparedStatement ps = conn.prepareStatement(COUNT_BY_GROUP_AND_TYPE_SQL)) {
+            ps.setLong(1, groupId);
             ps.setString(2, fieldType);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -191,17 +190,17 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
                 }
             }
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig countByClientIdAndType: SQL exception", e);
+            logger.error("CashBookFieldConfig countByGroupIdAndType: SQL exception", e);
             throw new RuntimeException("Failed to load field configuration", e);
         }
         return 0;
     }
 
     @Override
-    public int countByClientIdAndTypeAndLabel(Long clientId, String fieldType, String label) {
+    public int countByGroupIdAndTypeAndLabel(Long groupId, String fieldType, String label) {
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(COUNT_BY_CLIENT_AND_TYPE_AND_LABEL_SQL)) {
-            ps.setLong(1, clientId);
+             PreparedStatement ps = conn.prepareStatement(COUNT_BY_GROUP_AND_TYPE_AND_LABEL_SQL)) {
+            ps.setLong(1, groupId);
             ps.setString(2, fieldType);
             ps.setString(3, label);
             try (ResultSet rs = ps.executeQuery()) {
@@ -210,17 +209,17 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
                 }
             }
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig countByClientIdAndTypeAndLabel: SQL exception", e);
+            logger.error("CashBookFieldConfig countByGroupIdAndTypeAndLabel: SQL exception", e);
             throw new RuntimeException("Failed to load field configuration", e);
         }
         return 0;
     }
 
     @Override
-    public Integer maxDisplayOrder(Long clientId, String fieldType) {
+    public Integer maxDisplayOrder(Long groupId, String fieldType) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(MAX_DISPLAY_ORDER_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setString(2, fieldType);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -235,20 +234,20 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
     }
 
     @Override
-    public List<Map<String, Object>> findManualValueRowsByClient(Long clientId) {
+    public List<Map<String, Object>> findManualValueRowsByGroup(Long groupId) {
         try (Connection conn = dataSource.getConnection()) {
-            return findManualValueRowsByClient(clientId, conn);
+            return findManualValueRowsByGroup(groupId, conn);
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig findManualValueRowsByClient: SQL exception", e);
+            logger.error("CashBookFieldConfig findManualValueRowsByGroup: SQL exception", e);
             throw new RuntimeException("Failed to scan saved cash book values", e);
         }
     }
 
     @Override
-    public List<Map<String, Object>> findManualValueRowsByClient(Long clientId, Connection conn) {
+    public List<Map<String, Object>> findManualValueRowsByGroup(Long groupId, Connection conn) {
         List<Map<String, Object>> rows = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(MANUAL_VALUE_ROWS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -259,7 +258,7 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
                 }
             }
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig findManualValueRowsByClient (conn): SQL exception", e);
+            logger.error("CashBookFieldConfig findManualValueRowsByGroup (conn): SQL exception", e);
             throw new RuntimeException("Failed to scan saved cash book values", e);
         }
         return rows;
@@ -269,15 +268,16 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
     public Long insert(CashBookFieldConfig config, Connection conn) {
         try (PreparedStatement ps = conn.prepareStatement(INSERT_SQL, Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, config.getClientId());
-            ps.setString(2, config.getClientUsername());
-            ps.setString(3, config.getFieldLabel());
-            ps.setString(4, config.getFieldLabelTa());
-            ps.setString(5, config.getFieldType());
-            ps.setInt(6, config.getDisplayOrder());
-            ps.setString(7, config.getCreatedBy());
-            ps.setTimestamp(8, java.sql.Timestamp.valueOf(config.getCreatedDate()));
-            ps.setString(9, config.getCreatedBy());
-            ps.setTimestamp(10, java.sql.Timestamp.valueOf(config.getCreatedDate()));
+            ps.setLong(2, config.getGroupId());
+            ps.setString(3, config.getClientUsername());
+            ps.setString(4, config.getFieldLabel());
+            ps.setString(5, config.getFieldLabelTa());
+            ps.setString(6, config.getFieldType());
+            ps.setInt(7, config.getDisplayOrder());
+            ps.setString(8, config.getCreatedBy());
+            ps.setTimestamp(9, java.sql.Timestamp.valueOf(config.getCreatedDate()));
+            ps.setString(10, config.getUpdatedBy() != null ? config.getUpdatedBy() : config.getCreatedBy());
+            ps.setTimestamp(11, java.sql.Timestamp.valueOf(config.getUpdatedDate() != null ? config.getUpdatedDate() : config.getCreatedDate()));
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -299,7 +299,7 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
             ps.setString(3, config.getUpdatedBy());
             ps.setTimestamp(4, java.sql.Timestamp.valueOf(config.getUpdatedDate()));
             ps.setLong(5, config.getFieldConfigId());
-            ps.setLong(6, config.getClientId());
+            ps.setLong(6, config.getGroupId());
             return ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("CashBookFieldConfig update: SQL exception", e);
@@ -308,23 +308,23 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
     }
 
     @Override
-    public int deleteByIdAndClientId(Long fieldConfigId, Long clientId, Connection conn) {
+    public int deleteByIdAndGroupId(Long fieldConfigId, Long groupId, Connection conn) {
         try (PreparedStatement ps = conn.prepareStatement(DELETE_SQL)) {
             ps.setLong(1, fieldConfigId);
-            ps.setLong(2, clientId);
+            ps.setLong(2, groupId);
             return ps.executeUpdate();
         } catch (SQLException e) {
-            logger.error("CashBookFieldConfig deleteByIdAndClientId: SQL exception", e);
+            logger.error("CashBookFieldConfig deleteByIdAndGroupId: SQL exception", e);
             throw new RuntimeException("Failed to delete field configuration", e);
         }
     }
 
     @Override
-    public void updateDisplayOrder(Long fieldConfigId, Long clientId, int displayOrder, Connection conn) {
+    public void updateDisplayOrder(Long fieldConfigId, Long groupId, int displayOrder, Connection conn) {
         try (PreparedStatement ps = conn.prepareStatement(UPDATE_DISPLAY_ORDER_SQL)) {
             ps.setInt(1, displayOrder);
             ps.setLong(2, fieldConfigId);
-            ps.setLong(3, clientId);
+            ps.setLong(3, groupId);
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("CashBookFieldConfig updateDisplayOrder: SQL exception", e);
@@ -336,6 +336,7 @@ public class CashBookFieldConfigDaoImpl implements CashBookFieldConfigDao {
         CashBookFieldConfig config = new CashBookFieldConfig();
         config.setFieldConfigId(rs.getLong("FIELD_CONFIG_ID"));
         config.setClientId(rs.getLong("CLIENT_ID"));
+        config.setGroupId(rs.getLong("GROUP_ID"));
         config.setClientUsername(rs.getString("CLIENT_USERNAME"));
         config.setFieldLabel(rs.getString("FIELD_LABEL"));
         config.setFieldLabelTa(rs.getString("FIELD_LABEL_TA"));

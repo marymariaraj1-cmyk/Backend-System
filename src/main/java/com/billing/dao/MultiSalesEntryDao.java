@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface MultiSalesEntryDao {
 
-    List<Sales> findByClientIdAndDate(Long clientId, LocalDate salesDate);
+    List<Sales> findByGroupIdAndDate(Long groupId, LocalDate salesDate);
 
     List<Sales> saveBatch(List<Sales> salesList, Connection conn);
 }

@@ -7,18 +7,18 @@ import java.util.Map;
 
 public interface FlowerPriceConfigService {
 
-    List<Map<String, Object>> getFlowers(Long clientId);
+    List<Map<String, Object>> getFlowers(Long groupId);
 
-    List<Map<String, Object>> getPrices(Long clientId, LocalDate priceDate);
+    List<Map<String, Object>> getPrices(Long groupId, LocalDate priceDate);
 
-    Map<String, Object> savePrices(Long clientId, String clientUsername, LocalDate priceDate,
+    Map<String, Object> savePrices(Long groupId, Long clientId, String clientUsername, LocalDate priceDate,
                                    List<Map<String, Object>> items);
 
-    void updatePrice(Long clientId, String updatedBy, Long priceConfigId, BigDecimal price);
+    void updatePrice(Long groupId, String updatedBy, Long priceConfigId, BigDecimal price);
 
-    void deletePrice(Long clientId, Long priceConfigId);
+    void deletePrice(Long groupId, Long priceConfigId);
 
-    List<Map<String, Object>> getTickerData(Long clientId);
+    List<Map<String, Object>> getTickerData(Long groupId);
 
-    List<Map<String, Object>> getPriceHistory(Long clientId, String flowerId, LocalDate fromDate, LocalDate toDate);
+    List<Map<String, Object>> getPriceHistory(Long groupId, String flowerId, LocalDate fromDate, LocalDate toDate);
 }

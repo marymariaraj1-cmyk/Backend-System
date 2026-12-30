@@ -3,6 +3,8 @@ package com.billing.service.impl;
 import com.billing.dao.DailyCashBookDao;
 import com.billing.dto.DailyCashBookSaveRequest;
 import com.billing.dto.ManualAmountEntry;
+import com.billing.mail.CashBookSavedEvent;
+import com.billing.mail.MailOutbox;
 import com.billing.service.DailyCashBookService;
 import com.billing.util.ManualValuesUtil;
 import com.billing.util.RoundOffUtil;
@@ -15,6 +17,7 @@ import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,23 +30,26 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
 
     private final DataSource dataSource;
     private final DailyCashBookDao dailyCashBookDao;
+    private final MailOutbox mailOutbox;
 
-    public DailyCashBookServiceImpl(DataSource dataSource, DailyCashBookDao dailyCashBookDao) {
+    public DailyCashBookServiceImpl(DataSource dataSource, DailyCashBookDao dailyCashBookDao,
+                                    MailOutbox mailOutbox) {
         this.dataSource = dataSource;
         this.dailyCashBookDao = dailyCashBookDao;
+        this.mailOutbox = mailOutbox;
     }
 
     @Override
-    public Map<String, Object> computeBlocks(Long clientId, LocalDate bookDate) {
-        logger.info("computeBlocks: clientId={}, bookDate={}", clientId, bookDate);
-        BigDecimal buyerPurchaseTotal = dailyCashBookDao.sumBuyerPurchaseTotal(clientId, bookDate);
+    public Map<String, Object> computeBlocks(Long groupId, LocalDate bookDate) {
+        logger.info("computeBlocks: groupId={}, bookDate={}", groupId, bookDate);
+        BigDecimal buyerPurchaseTotal = dailyCashBookDao.sumBuyerPurchaseTotal(groupId, bookDate);
         List<Map<String, Object>> excessCashList =
-                dailyCashBookDao.findFarmerExcessDebitCashList(clientId, bookDate);
-        BigDecimal buyerReceivedTotal = dailyCashBookDao.sumBuyerReceivedTotal(clientId, bookDate);
-        BigDecimal commissionTotal = dailyCashBookDao.sumCommissionTotal(clientId, bookDate);
-        BigDecimal installmentTotal = dailyCashBookDao.sumInstallmentTotal(clientId, bookDate);
+                dailyCashBookDao.findFarmerExcessDebitCashList(groupId, bookDate);
+        BigDecimal buyerReceivedTotal = dailyCashBookDao.sumBuyerReceivedTotal(groupId, bookDate);
+        BigDecimal commissionTotal = dailyCashBookDao.sumCommissionTotal(groupId, bookDate);
+        BigDecimal installmentTotal = dailyCashBookDao.sumInstallmentTotal(groupId, bookDate);
         List<Map<String, Object>> excessNonCashList =
-                dailyCashBookDao.findFarmerExcessDebitNonCashList(clientId, bookDate);
+                dailyCashBookDao.findFarmerExcessDebitNonCashList(groupId, bookDate);
 
         BigDecimal farmerExcessDebitCash = sumList(excessCashList);
         BigDecimal farmerExcessDebitNonCash = sumList(excessNonCashList);
@@ -61,9 +67,53 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
     }
 
     @Override
-    public Map<String, Object> loadBook(Long clientId, LocalDate bookDate) {
-        logger.info("loadBook: clientId={}, bookDate={}", clientId, bookDate);
-        Map<String, Object> header = dailyCashBookDao.findHeaderByClientAndDate(clientId, bookDate);
+    public Map<String, Object> computeDetails(Long groupId, LocalDate bookDate) {
+        logger.info("computeDetails: groupId={}, bookDate={}", groupId, bookDate);
+        List<Map<String, Object>> buyerPurchaseList = dailyCashBookDao.findBuyerPurchaseBreakdown(groupId, bookDate);
+        List<Map<String, Object>> buyerReceivedList = dailyCashBookDao.findBuyerReceivedBreakdown(groupId, bookDate);
+        List<Map<String, Object>> commissionList = dailyCashBookDao.findCommissionBreakdown(groupId, bookDate);
+        List<Map<String, Object>> installmentList = dailyCashBookDao.findInstallmentBreakdown(groupId, bookDate);
+
+        BigDecimal buyerPurchaseTotal = BigDecimal.ZERO;
+        for (Map<String, Object> row : buyerPurchaseList) {
+            buyerPurchaseTotal = buyerPurchaseTotal.add((BigDecimal) row.get("amount"));
+        }
+        buyerPurchaseTotal = RoundOffUtil.round(buyerPurchaseTotal);
+
+        BigDecimal buyerReceivedTotal = BigDecimal.ZERO;
+        for (Map<String, Object> row : buyerReceivedList) {
+            buyerReceivedTotal = buyerReceivedTotal.add((BigDecimal) row.get("amount"));
+        }
+        buyerReceivedTotal = RoundOffUtil.round(buyerReceivedTotal);
+
+        BigDecimal commissionTotal = BigDecimal.ZERO;
+        for (Map<String, Object> row : commissionList) {
+            commissionTotal = commissionTotal.add((BigDecimal) row.get("amount"));
+        }
+        commissionTotal = RoundOffUtil.round(commissionTotal);
+
+        BigDecimal installmentTotal = BigDecimal.ZERO;
+        for (Map<String, Object> row : installmentList) {
+            installmentTotal = installmentTotal.add((BigDecimal) row.get("amount"));
+        }
+        installmentTotal = RoundOffUtil.round(installmentTotal);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("buyerPurchaseList", buyerPurchaseList);
+        details.put("buyerPurchaseTotal", buyerPurchaseTotal);
+        details.put("buyerReceivedList", buyerReceivedList);
+        details.put("buyerReceivedTotal", buyerReceivedTotal);
+        details.put("commissionList", commissionList);
+        details.put("commissionTotal", commissionTotal);
+        details.put("installmentList", installmentList);
+        details.put("installmentTotal", installmentTotal);
+        return details;
+    }
+
+    @Override
+    public Map<String, Object> loadBook(Long groupId, LocalDate bookDate) {
+        logger.info("loadBook: groupId={}, bookDate={}", groupId, bookDate);
+        Map<String, Object> header = dailyCashBookDao.findHeaderByGroupAndDate(groupId, bookDate);
         if (header == null) {
             return null;
         }
@@ -94,7 +144,7 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
     }
 
     @Override
-    public Map<String, Object> saveBook(Long clientId, String clientUsername, DailyCashBookSaveRequest request) {
+    public Map<String, Object> saveBook(Long groupId, Long clientId, String clientUsername, DailyCashBookSaveRequest request) {
         if (request.getBookDate() == null || request.getBookDate().trim().isEmpty()) {
             throw new IllegalArgumentException("Book date is required");
         }
@@ -104,13 +154,22 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
         } catch (Exception e) {
             throw new IllegalArgumentException("Book date must be yyyy-MM-dd");
         }
-        if (!bookDate.equals(SalesUtil.today())) {
-            throw new IllegalArgumentException("Only today's cash book can be saved");
+        if (bookDate.isAfter(SalesUtil.today())) {
+            throw new IllegalArgumentException("Future-dated cash books cannot be saved");
         }
-        logger.info("saveBook: clientId={}, bookDate={}", clientId, bookDate);
+        logger.info("saveBook: groupId={}, clientId={}, bookDate={}", groupId, clientId, bookDate);
 
-        // Snapshot live system values at save time — never trust client-supplied block totals.
-        Map<String, Object> blocks = computeBlocks(clientId, bookDate);
+        // Used only for the notification subject: true when a header for this date
+        // already existed, i.e. this save updates the book instead of creating it.
+        boolean updated = false;
+        try {
+            updated = dailyCashBookDao.findHeaderByGroupAndDate(groupId, bookDate) != null;
+        } catch (Throwable t) {
+            logger.warn("saveBook: could not determine if this is an update: {}", t.toString());
+        }
+
+        // Snapshot live system values at save time - never trust client-supplied block totals.
+        Map<String, Object> blocks = computeBlocks(groupId, bookDate);
         BigDecimal buyerPurchaseTotal = (BigDecimal) blocks.get("buyerPurchaseTotal");
         BigDecimal farmerExcessDebitCash = (BigDecimal) blocks.get("farmerExcessDebitCash");
         BigDecimal buyerReceivedTotal = (BigDecimal) blocks.get("buyerReceivedTotal");
@@ -142,6 +201,7 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
         BigDecimal closing = RoundOffUtil.round(totalDebit.subtract(totalCredit));
 
         Map<String, Object> header = new LinkedHashMap<>();
+        header.put("groupId", groupId);
         header.put("clientId", clientId);
         header.put("clientUsername", clientUsername);
         header.put("bookDate", bookDate);
@@ -168,13 +228,13 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
             dailyCashBookDao.deleteDetailsByHeaderId(headerId, conn);
             int order = 0;
             for (Map<String, Object> row : cashList) {
-                dailyCashBookDao.insertDetail(headerId, clientId, clientUsername, bookDate,
+                dailyCashBookDao.insertDetail(headerId, groupId, clientId, clientUsername, bookDate,
                         "FARMER_EXCESS_DEBIT_CASH", String.valueOf(row.get("farmerName")),
                         row.get("farmerId") != null ? String.valueOf(row.get("farmerId")) : null,
                         (BigDecimal) row.get("amount"), order++, conn);
             }
             for (Map<String, Object> row : nonCashList) {
-                dailyCashBookDao.insertDetail(headerId, clientId, clientUsername, bookDate,
+                dailyCashBookDao.insertDetail(headerId, groupId, clientId, clientUsername, bookDate,
                         "FARMER_EXCESS_DEBIT_NONCASH", String.valueOf(row.get("farmerName")),
                         row.get("farmerId") != null ? String.valueOf(row.get("farmerId")) : null,
                         (BigDecimal) row.get("amount"), order++, conn);
@@ -203,7 +263,18 @@ public class DailyCashBookServiceImpl implements DailyCashBookService {
                 }
             }
         }
-        return loadBook(clientId, bookDate);
+        Map<String, Object> saved = loadBook(groupId, bookDate);
+        publishCashBookSaved(groupId, clientId, bookDate, updated);
+        return saved;
+    }
+
+    private void publishCashBookSaved(Long groupId, Long clientId, LocalDate bookDate, boolean updated) {
+        try {
+            mailOutbox.publishCashBookSaved(
+                    new CashBookSavedEvent(groupId, clientId, bookDate, updated, LocalDateTime.now()));
+        } catch (Throwable t) {
+            logger.warn("saveBook: cash book mail event skipped: {}", t.toString());
+        }
     }
 
     private BigDecimal sumList(List<Map<String, Object>> rows) {

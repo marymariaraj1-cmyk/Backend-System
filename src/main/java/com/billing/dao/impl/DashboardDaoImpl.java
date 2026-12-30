@@ -35,67 +35,67 @@ public class DashboardDaoImpl implements DashboardDao {
             "SELECT COALESCE(SUM(TOTAL_SALES_AMT), 0) AS TODAY_SALES, " +
             "COALESCE(SUM(COMMISSION_AMT), 0) AS TODAY_COMMISSION " +
             "FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = CURDATE()";
+            "WHERE GROUP_ID = ? AND SALES_DATE = CURDATE()";
 
     private static final String YESTERDAY_SUMMARY_SQL =
             "SELECT COALESCE(SUM(TOTAL_SALES_AMT), 0) AS YESTERDAY_SALES, " +
             "COALESCE(SUM(COMMISSION_AMT), 0) AS YESTERDAY_COMMISSION " +
             "FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = DATE_SUB(CURDATE(), INTERVAL 1 DAY)";
+            "WHERE GROUP_ID = ? AND SALES_DATE = DATE_SUB(CURDATE(), INTERVAL 1 DAY)";
 
     private static final String TODAY_SALES_METRICS_SQL =
             "SELECT " +
             "(SELECT COALESCE(SUM(TOTAL_WEIGHT), 0) FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = CURDATE()" + SalesUtil.FARMER_SIDE_FILTER + ") AS TODAY_KG, " +
+            "WHERE GROUP_ID = ? AND SALES_DATE = CURDATE()" + SalesUtil.FARMER_SIDE_FILTER + ") AS TODAY_KG, " +
             "COUNT(DISTINCT FARMER_ID) AS ACTIVE_FARMERS, " +
             "COUNT(DISTINCT BUYER_ID) AS ACTIVE_BUYERS " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = CURDATE()";
+            "WHERE GROUP_ID = ? AND SALES_DATE = CURDATE()";
 
     private static final String FARMER_COUNT_SQL =
-            "SELECT COUNT(*) AS CNT FROM BLOOMBUDDY_FARMER_MASTER WHERE CLIENT_ID = ?";
+            "SELECT COUNT(*) AS CNT FROM BLOOMBUDDY_FARMER_MASTER WHERE GROUP_ID = ?";
 
     private static final String BUYER_COUNT_SQL =
-            "SELECT COUNT(*) AS CNT FROM BLOOMBUDDY_BUYER_MASTER WHERE CLIENT_ID = ?";
+            "SELECT COUNT(*) AS CNT FROM BLOOMBUDDY_BUYER_MASTER WHERE GROUP_ID = ?";
 
     private static final String FLOWER_COUNT_SQL =
-            "SELECT COUNT(*) AS CNT FROM BLOOMBUDDY_FLOWER_MASTER WHERE CLIENT_ID = ?";
+            "SELECT COUNT(*) AS CNT FROM BLOOMBUDDY_FLOWER_MASTER WHERE GROUP_ID = ?";
 
     private static final String TODAY_CASH_BOOK_SQL =
             "SELECT " +
             "(SELECT COALESCE(SUM(PRICE), 0) FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = CURDATE()" + SalesUtil.BUYER_SIDE_FILTER + ") AS TODAY_PAKKI, " +
+            "WHERE GROUP_ID = ? AND SALES_DATE = CURDATE()" + SalesUtil.BUYER_SIDE_FILTER + ") AS TODAY_PAKKI, " +
             "(SELECT COALESCE(SUM(CASH_PAID_AMT), 0) FROM BLOOMBUDDY_BUYER_TRANSACTION " +
-            "WHERE CLIENT_ID = ? AND TRANSACTION_DATE = CURDATE() AND PAYMENT_MODE = 'C') AS TODAY_VARAVU, " +
+            "WHERE GROUP_ID = ? AND TRANSACTION_DATE = CURDATE() AND PAYMENT_MODE = 'C') AS TODAY_VARAVU, " +
             "(SELECT COALESCE(SUM(FINAL_AMT), 0) FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = CURDATE()) AS SALES_WITH_DEDUCTION, " +
+            "WHERE GROUP_ID = ? AND SALES_DATE = CURDATE()) AS SALES_WITH_DEDUCTION, " +
             "(SELECT COALESCE(SUM(TOTAL_SALES_AMT), 0) FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE = CURDATE()) AS SALES_WITHOUT_DEDUCTION";
+            "WHERE GROUP_ID = ? AND SALES_DATE = CURDATE()) AS SALES_WITHOUT_DEDUCTION";
 
     private static final String INACTIVE_FARMER_COUNT_SQL =
             "SELECT COUNT(*) AS CNT FROM BLOOMBUDDY_FARMER_MASTER f " +
-            "WHERE f.CLIENT_ID = ? " +
+            "WHERE f.GROUP_ID = ? " +
             "AND NOT EXISTS (SELECT 1 FROM BLOOMBUDDY_SALES s " +
-            "WHERE s.CLIENT_ID = f.CLIENT_ID AND s.FARMER_ID = f.FARMER_ID " +
+            "WHERE s.GROUP_ID = f.GROUP_ID AND s.FARMER_ID = f.FARMER_ID " +
             "AND s.SALES_DATE = CURDATE())";
 
     private static final String INACTIVE_BUYER_COUNT_SQL =
             "SELECT COUNT(*) AS CNT FROM BLOOMBUDDY_BUYER_MASTER b " +
-            "WHERE b.CLIENT_ID = ? " +
+            "WHERE b.GROUP_ID = ? " +
             "AND NOT EXISTS (SELECT 1 FROM BLOOMBUDDY_SALES s " +
-            "WHERE s.CLIENT_ID = b.CLIENT_ID AND s.BUYER_ID = b.BUYER_ID " +
+            "WHERE s.GROUP_ID = b.GROUP_ID AND s.BUYER_ID = b.BUYER_ID " +
             "AND s.SALES_DATE = CURDATE())";
 
     private static final String SALES_TREND_SQL =
             "SELECT SALES_DATE, COALESCE(SUM(TOTAL_SALES_AMT), 0) AS AMOUNT " +
             "FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE BETWEEN ? AND ? " +
+            "WHERE GROUP_ID = ? AND SALES_DATE BETWEEN ? AND ? " +
             "GROUP BY SALES_DATE ORDER BY SALES_DATE ASC";
 
     private static final String TOP_FLOWERS_SQL =
             "SELECT FLOWER_TYPE, COALESCE(SUM(TOTAL_WEIGHT), 0) AS TOTAL_KG " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE BETWEEN ? AND ? " +
+            "WHERE GROUP_ID = ? AND SALES_DATE BETWEEN ? AND ? " +
             "AND FLOWER_TYPE IS NOT NULL AND FLOWER_TYPE <> '' " +
             SalesUtil.FARMER_SIDE_FILTER + " " +
             "GROUP BY FLOWER_TYPE ORDER BY TOTAL_KG DESC LIMIT 5";
@@ -103,7 +103,7 @@ public class DashboardDaoImpl implements DashboardDao {
     private static final String TOP_FARMERS_SQL =
             "SELECT FARMER_ID, FARMER_NAME, COALESCE(SUM(TOTAL_SALES_AMT), 0) AS TOTAL_SALES " +
             "FROM BLOOMBUDDY_SALES_TOTALSUMMARY " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE BETWEEN ? AND ? " +
+            "WHERE GROUP_ID = ? AND SALES_DATE BETWEEN ? AND ? " +
             "GROUP BY FARMER_ID, FARMER_NAME ORDER BY TOTAL_SALES DESC LIMIT 5";
 
     private static final String TOP_OUTSTANDING_FARMERS_SQL =
@@ -111,12 +111,12 @@ public class DashboardDaoImpl implements DashboardDao {
             "(COALESCE(SUM(CASE WHEN fl.LEDGER_ACTIVE = 'Y' THEN fl.CREDIT_AMT ELSE 0 END), 0) " +
             " - COALESCE(SUM(CASE WHEN fl.LEDGER_ACTIVE = 'Y' THEN fl.DEBIT_AMT ELSE 0 END), 0) " +
             " + COALESCE((SELECT ob.OPENING_BALANCE FROM BLOOMBUDDY_FARMER_OPENING_BALANCE ob " +
-            "             WHERE ob.CLIENT_ID = fl.CLIENT_ID AND ob.FARMER_ID = fl.FARMER_ID " +
+            "             WHERE ob.GROUP_ID = fl.GROUP_ID AND ob.FARMER_ID = fl.FARMER_ID " +
             "               AND EXISTS (SELECT 1 FROM BLOOMBUDDY_FARMER_LEDGER y " +
-            "                           WHERE y.CLIENT_ID = ob.CLIENT_ID AND y.FARMER_ID = ob.FARMER_ID " +
+            "                           WHERE y.GROUP_ID = ob.GROUP_ID AND y.FARMER_ID = ob.FARMER_ID " +
             "                             AND y.SALES_DATE = ob.OPENING_BALANCE_DATE AND y.LEDGER_ACTIVE = 'Y')), 0)) AS OUTSTANDING " +
             "FROM BLOOMBUDDY_FARMER_LEDGER fl " +
-            "WHERE fl.CLIENT_ID = ? " +
+            "WHERE fl.GROUP_ID = ? " +
             "GROUP BY fl.FARMER_ID, fl.FARMER_NAME " +
             "ORDER BY ABS(OUTSTANDING) DESC LIMIT 5";
 
@@ -125,12 +125,12 @@ public class DashboardDaoImpl implements DashboardDao {
             "(COALESCE(SUM(CASE WHEN fl.LEDGER_ACTIVE = 'Y' THEN fl.DEBIT_AMT ELSE 0 END), 0) " +
             " - COALESCE(SUM(CASE WHEN fl.LEDGER_ACTIVE = 'Y' THEN fl.CREDIT_AMT ELSE 0 END), 0) " +
             " + COALESCE((SELECT ob.OPENING_BALANCE FROM BLOOMBUDDY_BUYER_OPENING_BALANCE ob " +
-            "             WHERE ob.CLIENT_ID = fl.CLIENT_ID AND ob.BUYER_ID = fl.BUYER_ID " +
+            "             WHERE ob.GROUP_ID = fl.GROUP_ID AND ob.BUYER_ID = fl.BUYER_ID " +
             "               AND EXISTS (SELECT 1 FROM BLOOMBUDDY_BUYER_LEDGER y " +
-            "                           WHERE y.CLIENT_ID = ob.CLIENT_ID AND y.BUYER_ID = ob.BUYER_ID " +
+            "                           WHERE y.GROUP_ID = ob.GROUP_ID AND y.BUYER_ID = ob.BUYER_ID " +
             "                             AND y.SALES_DATE = ob.OPENING_BALANCE_DATE AND y.LEDGER_ACTIVE = 'Y')), 0)) AS OUTSTANDING " +
             "FROM BLOOMBUDDY_BUYER_LEDGER fl " +
-            "WHERE fl.CLIENT_ID = ? " +
+            "WHERE fl.GROUP_ID = ? " +
             "AND LOWER(COALESCE(fl.BUYER_NAME, '')) NOT LIKE '%cash%' " +
             "AND LOWER(COALESCE(fl.BUYER_NAME, '')) NOT LIKE '%upi%' " +
             "AND LOWER(COALESCE(fl.BUYER_NAME, '')) NOT LIKE '%google pay%' " +
@@ -157,16 +157,16 @@ public class DashboardDaoImpl implements DashboardDao {
             "OR LOWER(COALESCE(CUST_NAME,'')) LIKE '%rtgs%' OR LOWER(COALESCE(CUST_NAME,'')) LIKE '%imps%' " +
             "THEN PRICE ELSE 0 END), 0) AS OTHER_AMT " +
             "FROM BLOOMBUDDY_SALES " +
-            "WHERE CLIENT_ID = ? AND SALES_DATE BETWEEN ? AND ?" +
+            "WHERE GROUP_ID = ? AND SALES_DATE BETWEEN ? AND ?" +
             SalesUtil.BUYER_SIDE_FILTER;
 
     @Override
-    public Map<String, Object> findTodayKpi(Long clientId) {
-        logger.info("findTodayKpi: clientId={}", clientId);
+    public Map<String, Object> findTodayKpi(Long groupId) {
+        logger.info("findTodayKpi: groupId={}", groupId);
         Map<String, Object> kpi = new LinkedHashMap<>();
-        Map<String, Object> today = querySingleRow(TODAY_SUMMARY_SQL, clientId);
-        Map<String, Object> yesterday = querySingleRow(YESTERDAY_SUMMARY_SQL, clientId);
-        Map<String, Object> metrics = querySingleRow(TODAY_SALES_METRICS_SQL, clientId, clientId);
+        Map<String, Object> today = querySingleRow(TODAY_SUMMARY_SQL, groupId);
+        Map<String, Object> yesterday = querySingleRow(YESTERDAY_SUMMARY_SQL, groupId);
+        Map<String, Object> metrics = querySingleRow(TODAY_SALES_METRICS_SQL, groupId, groupId);
 
         kpi.put("todaySales", RoundOffUtil.round(toBigDecimal(today.get("TODAY_SALES"))));
         kpi.put("todayCommission", RoundOffUtil.round(toBigDecimal(today.get("TODAY_COMMISSION"))));
@@ -175,7 +175,7 @@ public class DashboardDaoImpl implements DashboardDao {
         kpi.put("todayKg", toBigDecimal(metrics.get("TODAY_KG")));
         kpi.put("activeFarmers", toInt(metrics.get("ACTIVE_FARMERS")));
         kpi.put("activeBuyers", toInt(metrics.get("ACTIVE_BUYERS")));
-        Map<String, Object> cashBook = queryCashBookKpi(clientId);
+        Map<String, Object> cashBook = queryCashBookKpi(groupId);
         kpi.put("todayPakki", RoundOffUtil.round(toBigDecimal(cashBook.get("TODAY_PAKKI"))));
         kpi.put("todayVaravu", RoundOffUtil.round(toBigDecimal(cashBook.get("TODAY_VARAVU"))));
         kpi.put("salesWithDeduction", RoundOffUtil.round(toBigDecimal(cashBook.get("SALES_WITH_DEDUCTION"))));
@@ -184,24 +184,24 @@ public class DashboardDaoImpl implements DashboardDao {
     }
 
     @Override
-    public Map<String, Object> findMasterCounts(Long clientId) {
-        logger.info("findMasterCounts: clientId={}", clientId);
+    public Map<String, Object> findMasterCounts(Long groupId) {
+        logger.info("findMasterCounts: groupId={}", groupId);
         Map<String, Object> counts = new LinkedHashMap<>();
-        counts.put("farmers", queryCount(FARMER_COUNT_SQL, clientId));
-        counts.put("buyers", queryCount(BUYER_COUNT_SQL, clientId));
-        counts.put("flowers", queryCount(FLOWER_COUNT_SQL, clientId));
-        counts.put("inactiveFarmers", queryCount(INACTIVE_FARMER_COUNT_SQL, clientId));
-        counts.put("inactiveBuyers", queryCount(INACTIVE_BUYER_COUNT_SQL, clientId));
+        counts.put("farmers", queryCount(FARMER_COUNT_SQL, groupId));
+        counts.put("buyers", queryCount(BUYER_COUNT_SQL, groupId));
+        counts.put("flowers", queryCount(FLOWER_COUNT_SQL, groupId));
+        counts.put("inactiveFarmers", queryCount(INACTIVE_FARMER_COUNT_SQL, groupId));
+        counts.put("inactiveBuyers", queryCount(INACTIVE_BUYER_COUNT_SQL, groupId));
         return counts;
     }
 
     @Override
-    public List<Map<String, Object>> findSalesTrend(Long clientId, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findSalesTrend: clientId={}, from={}, to={}", clientId, fromDate, toDate);
+    public List<Map<String, Object>> findSalesTrend(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findSalesTrend: groupId={}, from={}, to={}", groupId, fromDate, toDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(SALES_TREND_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(fromDate));
             ps.setDate(3, java.sql.Date.valueOf(toDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -220,12 +220,12 @@ public class DashboardDaoImpl implements DashboardDao {
     }
 
     @Override
-    public List<Map<String, Object>> findTopFlowersByWeight(Long clientId, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findTopFlowersByWeight: clientId={}, from={}, to={}", clientId, fromDate, toDate);
+    public List<Map<String, Object>> findTopFlowersByWeight(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findTopFlowersByWeight: groupId={}, from={}, to={}", groupId, fromDate, toDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(TOP_FLOWERS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(fromDate));
             ps.setDate(3, java.sql.Date.valueOf(toDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -244,12 +244,12 @@ public class DashboardDaoImpl implements DashboardDao {
     }
 
     @Override
-    public List<Map<String, Object>> findTopFarmersBySales(Long clientId, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findTopFarmersBySales: clientId={}, from={}, to={}", clientId, fromDate, toDate);
+    public List<Map<String, Object>> findTopFarmersBySales(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findTopFarmersBySales: groupId={}, from={}, to={}", groupId, fromDate, toDate);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(TOP_FARMERS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(fromDate));
             ps.setDate(3, java.sql.Date.valueOf(toDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -269,12 +269,12 @@ public class DashboardDaoImpl implements DashboardDao {
     }
 
     @Override
-    public List<Map<String, Object>> findTopOutstandingFarmers(Long clientId) {
-        logger.info("findTopOutstandingFarmers: clientId={}", clientId);
+    public List<Map<String, Object>> findTopOutstandingFarmers(Long groupId) {
+        logger.info("findTopOutstandingFarmers: groupId={}", groupId);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(TOP_OUTSTANDING_FARMERS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -292,12 +292,12 @@ public class DashboardDaoImpl implements DashboardDao {
     }
 
     @Override
-    public List<Map<String, Object>> findTopOutstandingBuyers(Long clientId) {
-        logger.info("findTopOutstandingBuyers: clientId={}", clientId);
+    public List<Map<String, Object>> findTopOutstandingBuyers(Long groupId) {
+        logger.info("findTopOutstandingBuyers: groupId={}", groupId);
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(TOP_OUTSTANDING_BUYERS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -315,12 +315,12 @@ public class DashboardDaoImpl implements DashboardDao {
     }
 
     @Override
-    public Map<String, Object> findDirectPayments(Long clientId, LocalDate fromDate, LocalDate toDate) {
-        logger.info("findDirectPayments: clientId={}, from={}, to={}", clientId, fromDate, toDate);
+    public Map<String, Object> findDirectPayments(Long groupId, LocalDate fromDate, LocalDate toDate) {
+        logger.info("findDirectPayments: groupId={}, from={}, to={}", groupId, fromDate, toDate);
         Map<String, Object> result = new LinkedHashMap<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(DIRECT_PAYMENTS_SQL)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             ps.setDate(2, java.sql.Date.valueOf(fromDate));
             ps.setDate(3, java.sql.Date.valueOf(toDate));
             try (ResultSet rs = ps.executeQuery()) {
@@ -341,14 +341,14 @@ public class DashboardDaoImpl implements DashboardDao {
         return result;
     }
 
-    private Map<String, Object> queryCashBookKpi(Long clientId) {
+    private Map<String, Object> queryCashBookKpi(Long groupId) {
         Map<String, Object> row = new LinkedHashMap<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(TODAY_CASH_BOOK_SQL)) {
-            ps.setLong(1, clientId);
-            ps.setLong(2, clientId);
-            ps.setLong(3, clientId);
-            ps.setLong(4, clientId);
+            ps.setLong(1, groupId);
+            ps.setLong(2, groupId);
+            ps.setLong(3, groupId);
+            ps.setLong(4, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     row.put("TODAY_PAKKI", rs.getObject("TODAY_PAKKI"));
@@ -358,18 +358,18 @@ public class DashboardDaoImpl implements DashboardDao {
                 }
             }
         } catch (SQLException e) {
-            logger.error("queryCashBookKpi: SQL exception for clientId={}", clientId, e);
+            logger.error("queryCashBookKpi: SQL exception for groupId={}", groupId, e);
             throw new RuntimeException("Failed to fetch dashboard metric", e);
         }
         return row;
     }
 
-    private Map<String, Object> querySingleRow(String sql, Long... clientIds) {
+    private Map<String, Object> querySingleRow(String sql, Long... ids) {
         Map<String, Object> row = new LinkedHashMap<>();
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int i = 0; i < clientIds.length; i++) {
-                ps.setLong(i + 1, clientIds[i]);
+            for (int i = 0; i < ids.length; i++) {
+                ps.setLong(i + 1, ids[i]);
             }
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -386,15 +386,15 @@ public class DashboardDaoImpl implements DashboardDao {
         return row;
     }
 
-    private long queryCount(String sql, Long clientId) {
+    private long queryCount(String sql, Long groupId) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, clientId);
+            ps.setLong(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getLong("CNT") : 0L;
             }
         } catch (SQLException e) {
-            logger.error("queryCount: SQL exception for clientId={}", clientId, e);
+            logger.error("queryCount: SQL exception for groupId={}", groupId, e);
             throw new RuntimeException("Failed to fetch master count", e);
         }
     }

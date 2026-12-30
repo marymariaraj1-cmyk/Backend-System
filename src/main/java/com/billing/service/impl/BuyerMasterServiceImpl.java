@@ -32,22 +32,22 @@ public class BuyerMasterServiceImpl implements BuyerMasterService {
     }
 
     @Override
-    public List<BuyerMaster> getBuyersByClientId(Long clientId) {
-        return buyerMasterDao.findByClientId(clientId);
+    public List<BuyerMaster> getBuyersByGroupId(Long groupId) {
+        return buyerMasterDao.findByGroupId(groupId);
     }
 
     @Override
-    public boolean existsByClientIdAndBuyerName(Long clientId, String buyerName) {
-        return buyerMasterDao.existsByClientIdAndBuyerName(clientId, buyerName);
+    public boolean existsByGroupIdAndBuyerName(Long groupId, String buyerName) {
+        return buyerMasterDao.existsByGroupIdAndBuyerName(groupId, buyerName);
     }
 
     @Override
-    public boolean existsByClientIdAndBuyerNameExcludingId(Long clientId, String buyerName, String buyerId) {
-        return buyerMasterDao.existsByClientIdAndBuyerNameExcludingId(clientId, buyerName, buyerId);
+    public boolean existsByGroupIdAndBuyerNameExcludingId(Long groupId, String buyerName, String buyerId) {
+        return buyerMasterDao.existsByGroupIdAndBuyerNameExcludingId(groupId, buyerName, buyerId);
     }
 
     @Override
-    public void deleteBuyer(String buyerId, Long clientId) {
-        buyerMasterDao.deleteById(buyerId, clientId);
+    public void deleteBuyer(String buyerId, Long groupId) {
+        buyerMasterDao.deleteById(buyerId, groupId);
     }
 }

@@ -10,15 +10,15 @@ public interface FlowerMasterDao {
 
     FlowerMaster findById(String flowerId);
 
-    List<FlowerMaster> findByClientId(Long clientId);
+    List<FlowerMaster> findByGroupId(Long groupId);
 
-    boolean existsByClientIdAndFlowerName(Long clientId, String flowerName);
+    boolean existsByGroupIdAndFlowerName(Long groupId, String flowerName);
 
-    boolean existsByClientIdAndFlowerNameExcludingId(Long clientId, String flowerName, String flowerId);
+    boolean existsByGroupIdAndFlowerNameExcludingId(Long groupId, String flowerName, String flowerId);
 
-    List<String> findNamesByClientId(Long clientId);
+    List<String> findNamesByGroupId(Long groupId);
 
-    String findIdByNameAndClientId(Long clientId, String flowerName);
+    String findIdByNameAndGroupId(Long groupId, String flowerName);
 
-    void deleteById(String flowerId, Long clientId);
+    void deleteById(String flowerId, Long groupId);
 }

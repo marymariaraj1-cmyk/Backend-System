@@ -20,6 +20,9 @@ public class Sales {
     @Column(name = "CLIENT_USERNAME", nullable = false, length = 50)
     private String clientUsername;
 
+    @Column(name = "GROUP_ID", nullable = false)
+    private Long groupId;
+
     @Column(name = "FARMER_ID", nullable = false, length = 60)
     private String farmerId;
 
@@ -32,7 +35,7 @@ public class Sales {
     @Column(name = "FLOWER_TYPE", length = 50)
     private String flowerType;
 
-    @Column(name = "TOTAL_WEIGHT", precision = 10, scale = 2)
+    @Column(name = "TOTAL_WEIGHT", precision = 11, scale = 3)
     private BigDecimal totalWeight;
 
     @Column(name = "PRICE", precision = 10, scale = 2)
@@ -84,6 +87,14 @@ public class Sales {
 
     public void setClientUsername(String clientUsername) {
         this.clientUsername = clientUsername;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
     }
 
     public String getFarmerId() {

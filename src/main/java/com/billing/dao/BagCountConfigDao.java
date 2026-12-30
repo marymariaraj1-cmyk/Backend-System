@@ -6,20 +6,20 @@ import java.util.Map;
 
 public interface BagCountConfigDao {
 
-    List<Map<String, Object>> findAllFlowers(Long clientId);
+    List<Map<String, Object>> findAllFlowers(Long groupId);
 
-    List<Map<String, Object>> findAllFarmers(Long clientId);
+    List<Map<String, Object>> findAllFarmers(Long groupId);
 
-    List<Map<String, Object>> findAll(Long clientId);
+    List<Map<String, Object>> findAll(Long groupId);
 
-    Map<String, Object> findByFarmerFlowerAndDate(Long clientId, String farmerId, String flowerId, LocalDate salesDate);
+    Map<String, Object> findByFarmerFlowerAndDate(Long groupId, String farmerId, String flowerId, LocalDate salesDate);
 
-    List<Map<String, Object>> findForReport(Long clientId, String farmerId, LocalDate fromDate, LocalDate toDate);
+    List<Map<String, Object>> findForReport(Long groupId, String farmerId, LocalDate fromDate, LocalDate toDate);
 
-    void upsert(Long clientId, String clientUsername, String farmerId, String farmerName,
+    void upsert(Long groupId, Long clientId, String clientUsername, String farmerId, String farmerName,
                 String flowerId, String flowerName, LocalDate salesDate, Integer bagCount);
 
-    void delete(Long clientId, String farmerId, String flowerId, LocalDate salesDate);
+    void delete(Long groupId, String farmerId, String flowerId, LocalDate salesDate);
 
-    Integer sumBagCountForFarmerFlowerAndDate(Long clientId, String farmerId, String flowerId, LocalDate salesDate);
+    Integer sumBagCountForFarmerFlowerAndDate(Long groupId, String farmerId, String flowerId, LocalDate salesDate);
 }

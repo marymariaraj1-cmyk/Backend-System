@@ -1,6 +1,6 @@
 package com.billing.controller;
 
-import com.billing.config.SessionConfig;
+import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
 import com.billing.service.FarmerSalesReportService;
 import org.slf4j.Logger;
@@ -25,10 +25,9 @@ public class FarmerSalesDailyReportController {
 
     @GetMapping("/farmer-sales-daily-report/data")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getReportData() {
-        Long clientId = SessionConfig.getCurrentClientId();
-        String clientUsername = SessionConfig.getCurrentClientUsername();
+        Long groupId = GroupContext.requireGroupId();
         try {
-            List<Map<String, Object>> report = farmerSalesReportService.getTodayFarmerSales(clientId, clientUsername);
+            List<Map<String, Object>> report = farmerSalesReportService.getTodayFarmerSales(groupId);
             return ResponseEntity.ok(ApiResponse.success("OK", report));
         } catch (Exception e) {
             logger.error("getReportData: error", e);

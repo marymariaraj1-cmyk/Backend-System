@@ -29,43 +29,50 @@ public class BuyerTransactionDaoImpl implements BuyerTransactionDao {
     }
 
     private static final String SELECT_COLUMNS =
-            "BUYER_TRANSACTION_ID, CLIENT_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, DIS_AMT, PAYMENT_MODE ";
+            "BUYER_TRANSACTION_ID, CLIENT_ID, CLIENT_USERNAME, GROUP_ID, BUYER_ID, BUYER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, DIS_AMT, PAYMENT_MODE, LEDGER_ACTIVE ";
 
     private static final String INSERT_SQL =
-            "INSERT INTO BLOOMBUDDY_BUYER_TRANSACTION (CLIENT_ID, CLIENT_USERNAME, BUYER_ID, BUYER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, DIS_AMT, PAYMENT_MODE) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+            "INSERT INTO BLOOMBUDDY_BUYER_TRANSACTION (CLIENT_ID, CLIENT_USERNAME, GROUP_ID, BUYER_ID, BUYER_NAME, TRANSACTION_DATE, CASH_PAID_AMT, DIS_AMT, PAYMENT_MODE, LEDGER_ACTIVE) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private static final String SELECT_BY_BUYER_DATE_SQL =
             "SELECT " + SELECT_COLUMNS
                     + "FROM BLOOMBUDDY_BUYER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND BUYER_ID = ? AND TRANSACTION_DATE BETWEEN ? AND ? "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND TRANSACTION_DATE BETWEEN ? AND ? "
                     + "ORDER BY TRANSACTION_DATE DESC, BUYER_TRANSACTION_ID DESC";
 
     private static final String SELECT_BY_ID_SQL =
             "SELECT " + SELECT_COLUMNS
                     + "FROM BLOOMBUDDY_BUYER_TRANSACTION "
-                    + "WHERE CLIENT_ID = ? AND BUYER_TRANSACTION_ID = ?";
+                    + "WHERE GROUP_ID = ? AND BUYER_TRANSACTION_ID = ?";
 
     private static final String UPDATE_AMOUNTS_SQL =
             "UPDATE BLOOMBUDDY_BUYER_TRANSACTION SET CASH_PAID_AMT = ?, DIS_AMT = ?, PAYMENT_MODE = ? "
-                    + "WHERE BUYER_TRANSACTION_ID = ? AND CLIENT_ID = ?";
+                    + "WHERE BUYER_TRANSACTION_ID = ? AND GROUP_ID = ?";
 
     private static final String DELETE_BY_ID_SQL =
             "DELETE FROM BLOOMBUDDY_BUYER_TRANSACTION "
-                    + "WHERE BUYER_TRANSACTION_ID = ? AND CLIENT_ID = ?";
+                    + "WHERE BUYER_TRANSACTION_ID = ? AND GROUP_ID = ?";
+
+    private static final String DEACTIVATE_LEDGER_ACTIVE_SQL =
+            "UPDATE BLOOMBUDDY_BUYER_TRANSACTION SET LEDGER_ACTIVE = 'N' "
+                    + "WHERE GROUP_ID = ? AND BUYER_ID = ? AND TRANSACTION_DATE <= ? "
+                    + "AND LEDGER_ACTIVE = 'Y'";
 
     @Override
     public BuyerTransaction insert(BuyerTransaction txn, Connection conn) {
-        logger.info("insert: buyerId={}, clientId={}, cashPaidAmt={}, disAmt={}", txn.getBuyerId(), txn.getClientId(), txn.getCashPaidAmt(), txn.getDisAmt());
+        logger.info("insert: buyerId={}, clientId={}, groupId={}, cashPaidAmt={}, disAmt={}", txn.getBuyerId(), txn.getClientId(), txn.getGroupId(), txn.getCashPaidAmt(), txn.getDisAmt());
         try (PreparedStatement ps = conn.prepareStatement(INSERT_SQL, new String[]{"BUYER_TRANSACTION_ID"})) {
             ps.setLong(1, txn.getClientId());
             ps.setString(2, txn.getClientUsername());
-            ps.setString(3, txn.getBuyerId());
-            ps.setString(4, txn.getBuyerName());
-            ps.setDate(5, Date.valueOf(txn.getTransactionDate()));
-            ps.setBigDecimal(6, txn.getCashPaidAmt());
-            ps.setBigDecimal(7, txn.getDisAmt());
-            ps.setString(8, txn.getPaymentMode() != null ? txn.getPaymentMode() : "C");
+            ps.setLong(3, txn.getGroupId());
+            ps.setString(4, txn.getBuyerId());
+            ps.setString(5, txn.getBuyerName());
+            ps.setDate(6, Date.valueOf(txn.getTransactionDate()));
+            ps.setBigDecimal(7, txn.getCashPaidAmt());
+            ps.setBigDecimal(8, txn.getDisAmt());
+            ps.setString(9, txn.getPaymentMode() != null ? txn.getPaymentMode() : "C");
+            ps.setString(10, (txn.getLedgerActive() != null && !txn.getLedgerActive().trim().isEmpty()) ? txn.getLedgerActive().trim() : "Y");
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -153,11 +160,29 @@ public class BuyerTransactionDaoImpl implements BuyerTransactionDao {
         }
     }
 
+    @Override
+    public int deactivateLedgerActive(Long groupId, String buyerId, LocalDate upToDate, Connection conn) {
+        logger.info("deactivateLedgerActive: groupId={}, buyerId={}, upToDate={}", groupId, buyerId, upToDate);
+        try (PreparedStatement ps = conn.prepareStatement(DEACTIVATE_LEDGER_ACTIVE_SQL)) {
+            ps.setLong(1, groupId);
+            ps.setString(2, buyerId);
+            ps.setDate(3, Date.valueOf(upToDate));
+            int updated = ps.executeUpdate();
+            logger.info("deactivateLedgerActive: deactivated rows={}", updated);
+            return updated;
+        } catch (SQLException e) {
+            logger.error("deactivateLedgerActive: SQL exception", e);
+            throw new RuntimeException("Failed to deactivate buyer transaction ledger active flag", e);
+        }
+    }
+
     private BuyerTransaction mapRow(ResultSet rs) throws SQLException {
         BuyerTransaction txn = new BuyerTransaction();
         txn.setBuyerTransactionId(rs.getLong("BUYER_TRANSACTION_ID"));
         txn.setClientId(rs.getLong("CLIENT_ID"));
         txn.setClientUsername(rs.getString("CLIENT_USERNAME"));
+        long gid = rs.getLong("GROUP_ID");
+        txn.setGroupId(rs.wasNull() ? null : gid);
         txn.setBuyerId(rs.getString("BUYER_ID"));
         txn.setBuyerName(rs.getString("BUYER_NAME"));
         txn.setTransactionDate(rs.getDate("TRANSACTION_DATE").toLocalDate());
@@ -165,6 +190,7 @@ public class BuyerTransactionDaoImpl implements BuyerTransactionDao {
         txn.setDisAmt(rs.getBigDecimal("DIS_AMT"));
         try { txn.setPaymentMode(rs.getString("PAYMENT_MODE")); } catch (SQLException ignored) { txn.setPaymentMode("C"); }
         if (txn.getPaymentMode() == null) txn.setPaymentMode("C");
+        try { txn.setLedgerActive(rs.getString("LEDGER_ACTIVE")); } catch (SQLException ignored) { txn.setLedgerActive(null); }
         return txn;
     }
 }

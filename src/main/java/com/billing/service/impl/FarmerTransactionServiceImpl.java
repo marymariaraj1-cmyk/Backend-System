@@ -51,13 +51,13 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
     }
 
     @Override
-    public List<String> getFarmerNames(Long clientId) {
-        return farmerMasterDao.findNamesByClientId(clientId);
+    public List<String> getFarmerNames(Long groupId) {
+        return farmerMasterDao.findNamesByGroupId(groupId);
     }
 
     @Override
     public FarmerTransaction saveTransaction(String farmerName, String transactionDate, String excessDebitAmt,
-                                             String debitAmt, String paymentMode, Long clientId, String clientUsername) {
+                                             String debitAmt, String paymentMode, Long groupId, Long clientId, String clientUsername) {
         logger.info("saveTransaction: farmer={}, date={}, excessDebitAmt={}, debitAmt={}, paymentMode={}", farmerName, transactionDate, excessDebitAmt, debitAmt, paymentMode);
 
         if (farmerName == null || farmerName.trim().isEmpty()) {
@@ -102,7 +102,7 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
             normalizedMode = "C";
         }
 
-        String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, farmerName.trim());
+        String farmerId = farmerMasterDao.findIdByNameAndGroupId(groupId, farmerName.trim());
         if (farmerId == null) {
             throw new IllegalArgumentException("Farmer '" + farmerName + "' not found in Farmer Master.");
         }
@@ -116,12 +116,13 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
 
             FarmerLedger debitTarget = null;
             if (debitAmount != null && debitAmount.compareTo(BigDecimal.ZERO) > 0) {
-                debitTarget = farmerLedgerDao.findRow(clientId, farmerId, date, conn);
+                debitTarget = farmerLedgerDao.findRow(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
             }
 
             FarmerTransaction txn = new FarmerTransaction();
             txn.setClientId(clientId);
             txn.setClientUsername(clientUsername);
+            txn.setGroupId(groupId);
             txn.setFarmerId(farmerId);
             txn.setFarmerName(farmerName.trim());
             txn.setTransactionDate(date);
@@ -135,6 +136,7 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
                 FarmerLedger farmerLedger = new FarmerLedger();
                 farmerLedger.setClientId(clientId);
                 farmerLedger.setClientUsername(clientUsername);
+                farmerLedger.setGroupId(groupId);
                 farmerLedger.setFarmerId(farmerId);
                 farmerLedger.setFarmerName(farmerName.trim());
                 farmerLedger.setSalesDate(date);
@@ -145,12 +147,13 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
 
             if (debitAmount != null && debitAmount.compareTo(BigDecimal.ZERO) > 0) {
                 if (debitTarget != null) {
-                    farmerLedgerDao.decreaseCreditAmt(clientId, farmerId, date, debitAmount, conn);
+                    farmerLedgerDao.decreaseCreditAmt(com.billing.config.GroupContext.getGroupId(), farmerId, date, debitAmount, conn);
                 } else {
                     logger.warn("saveTransaction: no farmer ledger entry for farmerId={}; inserting fresh ledger row with negative credit", farmerId);
                     FarmerLedger freshLedger = new FarmerLedger();
                     freshLedger.setClientId(clientId);
                     freshLedger.setClientUsername(clientUsername);
+                    freshLedger.setGroupId(groupId);
                     freshLedger.setFarmerId(farmerId);
                     freshLedger.setFarmerName(farmerName.trim());
                     freshLedger.setSalesDate(date);
@@ -159,14 +162,14 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
                     farmerLedgerDao.insert(freshLedger, conn);
                 }
 
-                Map<String, Object> summaryRow = salesTotalSummaryDao.findRow(clientId, farmerId, date);
+                Map<String, Object> summaryRow = salesTotalSummaryDao.findRow(groupId, farmerId, date);
                 if (summaryRow != null) {
-                    salesTotalSummaryDao.adjustDebit(clientId, farmerId, date, debitAmount, conn);
+                    salesTotalSummaryDao.adjustDebit(groupId, farmerId, date, debitAmount, conn);
                 } else {
                     // No sale exists for this date yet. Persist a debit-only summary row so the
                     // farmer sales report popup (total debit) agrees with the debit breakdown that
                     // is read from BLOOMBUDDY_FARMER_TRANSACTION. Sale/commission/net stay zero.
-                    insertDebitOnlySummary(clientId, clientUsername, farmerId, farmerName.trim(), date,
+                    insertDebitOnlySummary(groupId, clientId, clientUsername, farmerId, farmerName.trim(), date,
                             debitAmount, conn);
                 }
             }
@@ -202,17 +205,17 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
     }
 
     @Override
-    public List<FarmerTransaction> getTransactionHistory(String farmerName, String fromDate, String toDate, Long clientId) {
+    public List<FarmerTransaction> getTransactionHistory(String farmerName, String fromDate, String toDate, Long groupId, Long clientId) {
         if (farmerName == null || farmerName.trim().isEmpty()) {
             throw new IllegalArgumentException("Farmer name is required");
         }
-        String farmerId = farmerMasterDao.findIdByNameAndClientId(clientId, farmerName.trim());
+        String farmerId = farmerMasterDao.findIdByNameAndGroupId(groupId, farmerName.trim());
         if (farmerId == null) {
             throw new IllegalArgumentException("Farmer '" + farmerName + "' not found.");
         }
         LocalDate from = SalesUtil.parseDate(fromDate);
         LocalDate to = SalesUtil.parseDate(toDate);
-        List<FarmerTransaction> history = farmerTransactionDao.findByFarmerAndDateRange(clientId, farmerId, from, to);
+        List<FarmerTransaction> history = farmerTransactionDao.findByFarmerAndDateRange(com.billing.config.GroupContext.getGroupId(), farmerId, from, to);
         for (FarmerTransaction txn : history) {
             txn.setExcessDebitAmt(RoundOffUtil.round(txn.getExcessDebitAmt()));
             txn.setCashPaidAmt(RoundOffUtil.round(txn.getCashPaidAmt()));
@@ -264,7 +267,8 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
      */
     private void assertMutable(FarmerTransaction txn, Connection conn) {
         LocalDate date = txn.getTransactionDate();
-        FarmerLedger ledger = farmerLedgerDao.findRow(txn.getClientId(), txn.getFarmerId(), date, conn);
+        Long groupId = txn.getGroupId() != null ? txn.getGroupId() : com.billing.config.GroupContext.requireGroupId();
+        FarmerLedger ledger = farmerLedgerDao.findRow(groupId, txn.getFarmerId(), date, conn);
 
         if (ledger == null) {
             throw new IllegalArgumentException(
@@ -294,31 +298,32 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
      * Deletion passes both targets as {@code BigDecimal.ZERO}, which fully reverses both effects.
      */
     private void applyDelta(FarmerTransaction txn, BigDecimal newExcess, BigDecimal newDebit, Connection conn) {
+        Long groupId = com.billing.config.GroupContext.getGroupId();
         Long clientId = txn.getClientId();
         String farmerId = txn.getFarmerId();
         LocalDate date = txn.getTransactionDate();
 
         BigDecimal deltaExcess = zeroIfNull(newExcess).subtract(zeroIfNull(txn.getExcessDebitAmt()));
         if (deltaExcess.compareTo(BigDecimal.ZERO) != 0) {
-            farmerLedgerDao.adjustDebitAmt(clientId, farmerId, date, deltaExcess, conn);
+            farmerLedgerDao.adjustDebitAmt(com.billing.config.GroupContext.getGroupId(), farmerId, date, deltaExcess, conn);
         }
 
         BigDecimal deltaDebit = zeroIfNull(newDebit).subtract(zeroIfNull(txn.getDebAmt()));
         if (deltaDebit.compareTo(BigDecimal.ZERO) != 0) {
-            farmerLedgerDao.adjustCreditAmt(clientId, farmerId, date, deltaDebit.negate(), conn);
+            farmerLedgerDao.adjustCreditAmt(com.billing.config.GroupContext.getGroupId(), farmerId, date, deltaDebit.negate(), conn);
 
-            Map<String, Object> summaryRow = salesTotalSummaryDao.findRow(clientId, farmerId, date);
+            Map<String, Object> summaryRow = salesTotalSummaryDao.findRow(groupId, farmerId, date);
             if (summaryRow != null) {
-                salesTotalSummaryDao.adjustDebit(clientId, farmerId, date, deltaDebit, conn);
+                salesTotalSummaryDao.adjustDebit(groupId, farmerId, date, deltaDebit, conn);
                 // If the last sale on this date was already removed, a pure debit row can be left
                 // sitting at zero after an edit/delete; drop it so the report has no phantom entry.
-                Map<String, Object> after = salesTotalSummaryDao.findRow(clientId, farmerId, date);
+                Map<String, Object> after = salesTotalSummaryDao.findRow(groupId, farmerId, date);
                 if (isAllZeroSummary(after)) {
-                    salesTotalSummaryDao.deleteRow(clientId, farmerId, date, conn);
+                    salesTotalSummaryDao.deleteRow(groupId, farmerId, date, conn);
                     logger.info("applyDelta: removed empty summary row for farmerId={}, date={}", farmerId, date);
                 }
             } else if (zeroIfNull(newDebit).compareTo(BigDecimal.ZERO) > 0) {
-                insertDebitOnlySummary(clientId, txn.getClientUsername(), farmerId, txn.getFarmerName(), date,
+                insertDebitOnlySummary(groupId, clientId, txn.getClientUsername(), farmerId, txn.getFarmerName(), date,
                         zeroIfNull(newDebit), conn);
             }
         }
@@ -330,12 +335,13 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
      * matching the {@code FINAL_AMT = TOTAL_NET_AMT - DEBIT_AMT} invariant. A later sale on the same
      * date preserves this debit (see the sale save/recalc services) instead of overwriting it.
      */
-    private void insertDebitOnlySummary(Long clientId, String clientUsername, String farmerId, String farmerName,
+    private void insertDebitOnlySummary(Long groupId, Long clientId, String clientUsername, String farmerId, String farmerName,
                                         LocalDate date, BigDecimal debitAmount, Connection conn) {
         BigDecimal debit = RoundOffUtil.round(debitAmount);
         SalesTotalSummary summary = new SalesTotalSummary();
         summary.setClientId(clientId);
         summary.setClientUsername(clientUsername);
+        summary.setGroupId(groupId);
         summary.setFarmerId(farmerId);
         summary.setFarmerName(farmerName);
         summary.setSalesDate(date);
@@ -372,7 +378,7 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
 
     @Override
     public FarmerTransaction updateTransaction(Long farmerTransactionId, String excessDebitAmt, String debitAmt,
-                                               String paymentMode, Long clientId) {
+                                               String paymentMode, Long groupId, Long clientId) {
         logger.info("updateTransaction: farmerTransactionId={}, clientId={}, excessDebitAmt={}, debitAmt={}",
                 farmerTransactionId, clientId, excessDebitAmt, debitAmt);
 
@@ -392,7 +398,7 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            FarmerTransaction txn = farmerTransactionDao.findById(clientId, farmerTransactionId, conn);
+            FarmerTransaction txn = farmerTransactionDao.findById(com.billing.config.GroupContext.getGroupId(), farmerTransactionId, conn);
             if (txn == null) {
                 throw new IllegalArgumentException("Transaction not found");
             }
@@ -400,13 +406,15 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
             assertMutable(txn, conn);
             applyDelta(txn, newExcess, newDebit, conn);
 
-            int updated = farmerTransactionDao.updateAmounts(clientId, farmerTransactionId,
+            int updated = farmerTransactionDao.updateAmounts(com.billing.config.GroupContext.getGroupId(), farmerTransactionId,
                     zeroIfNull(newExcess), zeroIfNull(newDebit), normalizedMode, conn);
             if (updated == 0) {
                 throw new IllegalArgumentException("Transaction not found");
             }
 
-            ledgerSettlementService.settleFarmerIfClosed(clientId, txn.getFarmerId(), txn.getTransactionDate(), conn);
+            ledgerSettlementService.settleFarmerIfClosed(
+                    txn.getGroupId() != null ? txn.getGroupId() : com.billing.config.GroupContext.requireGroupId(),
+                    txn.getFarmerId(), txn.getTransactionDate(), conn);
 
             conn.commit();
             logger.info("updateTransaction: committed, farmerTransactionId={}", farmerTransactionId);
@@ -432,8 +440,8 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
     }
 
     @Override
-    public void deleteTransaction(Long farmerTransactionId, Long clientId) {
-        logger.info("deleteTransaction: farmerTransactionId={}, clientId={}", farmerTransactionId, clientId);
+    public void deleteTransaction(Long farmerTransactionId, Long groupId, Long clientId) {
+        logger.info("deleteTransaction: farmerTransactionId={}, groupId={}, clientId={}", farmerTransactionId, groupId, clientId);
 
         if (farmerTransactionId == null) {
             throw new IllegalArgumentException("Transaction id is required");
@@ -444,7 +452,7 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            FarmerTransaction txn = farmerTransactionDao.findById(clientId, farmerTransactionId, conn);
+            FarmerTransaction txn = farmerTransactionDao.findById(com.billing.config.GroupContext.getGroupId(), farmerTransactionId, conn);
             if (txn == null) {
                 throw new IllegalArgumentException("Transaction not found");
             }
@@ -452,13 +460,15 @@ public class FarmerTransactionServiceImpl implements FarmerTransactionService {
             assertMutable(txn, conn);
             applyDelta(txn, BigDecimal.ZERO, BigDecimal.ZERO, conn);
 
-            int deleted = farmerTransactionDao.deleteById(clientId, farmerTransactionId, conn);
+            int deleted = farmerTransactionDao.deleteById(com.billing.config.GroupContext.getGroupId(), farmerTransactionId, conn);
             if (deleted == 0) {
                 throw new IllegalArgumentException("Transaction not found");
             }
 
-            farmerLedgerDao.deleteRowIfZero(clientId, txn.getFarmerId(), txn.getTransactionDate(), conn);
-            ledgerSettlementService.settleFarmerIfClosed(clientId, txn.getFarmerId(), txn.getTransactionDate(), conn);
+            farmerLedgerDao.deleteRowIfZero(com.billing.config.GroupContext.getGroupId(), txn.getFarmerId(), txn.getTransactionDate(), conn);
+            ledgerSettlementService.settleFarmerIfClosed(
+                    txn.getGroupId() != null ? txn.getGroupId() : com.billing.config.GroupContext.requireGroupId(),
+                    txn.getFarmerId(), txn.getTransactionDate(), conn);
 
             conn.commit();
             logger.info("deleteTransaction: committed, farmerTransactionId={}", farmerTransactionId);

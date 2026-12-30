@@ -13,6 +13,10 @@ public interface FarmerLedgerDao {
 
     FarmerLedger findRow(Long clientId, String farmerId, LocalDate date, Connection conn);
 
+    FarmerLedger findRow(Long clientId, String farmerId, LocalDate date, String ledgerActive, Connection conn);
+
+    FarmerLedger findRow(Long clientId, String farmerId, LocalDate date, String ledgerActive);
+
     FarmerLedger findLatestBefore(Long clientId, String farmerId, LocalDate date, Connection conn);
 
     List<FarmerLedger> findAll(Long clientId, String farmerId, Connection conn);

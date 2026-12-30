@@ -204,6 +204,9 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
             conn.setAutoCommit(false);
 
             deactivateSameDayRealRow(clientId, farmerId, today, conn);
+            // Mark existing active transactions of the closing ledger as N before inserting
+            // the new account-check transaction (Y), so same-date closed+reopened rows stay separate.
+            deactivateExistingFarmerTransactions(clientId, farmerId, today, conn);
 
             if (finalAmount.signum() < 0) {
                 BigDecimal amount = finalAmount.abs();
@@ -253,6 +256,13 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         farmerLedgerDao.mergeDeactivatedRows(com.billing.config.GroupContext.getGroupId(), farmerId, today, conn);
     }
 
+    private void deactivateExistingFarmerTransactions(Long clientId, String farmerId, LocalDate today, Connection conn) {
+        Long groupId = com.billing.config.GroupContext.requireGroupId();
+        int updated = farmerTransactionDao.deactivateLedgerActive(groupId, farmerId, today, conn);
+        logger.info("deactivateExistingFarmerTransactions: farmerId={}, upToDate={}, deactivatedRows={}",
+                farmerId, today, updated);
+    }
+
     private void publishLedgerUpdated(Long clientId, String farmerId, String farmerName,
                                       LocalDate postedDate, BigDecimal finalAmount) {
         try {
@@ -288,6 +298,7 @@ public class FarmerAccountCheckServiceImpl implements FarmerAccountCheckService 
         txn.setExcessDebitAmt(excessDebitAmt);
         txn.setDebAmt(ZERO);
         txn.setPaymentMode("C");
+        txn.setLedgerActive("Y");
         farmerTransactionDao.insert(txn, conn);
         logger.info("insertAccountCheckTransaction: farmer transaction inserted for farmerId={}, date={}, cashPaidAmt={}, excessDebitAmt={}",
                 farmerId, transactionDate, cashPaidAmt, excessDebitAmt);

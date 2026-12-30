@@ -12,6 +12,7 @@ import com.billing.entity.FarmerLedger;
 import com.billing.service.FarmerCommissionConfigService;
 import com.billing.service.FlowerIntakeSaleEditService;
 import com.billing.service.LedgerSettlementService;
+import com.billing.util.ClosedLedgerSalesGuard;
 import com.billing.util.RoundOffUtil;
 import com.billing.util.SalesRecordType;
 import com.billing.util.SalesUtil;
@@ -133,11 +134,6 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String farmerActive = farmerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
-            if (farmerActive == null || !"Y".equals(farmerActive)) {
-                throw new IllegalArgumentException("This sales date belongs to a settled ledger period and cannot be edited.");
-            }
-
             for (SalesEditRowDto row : editedRows) {
                 if (row.getSalesId() == null) {
                     throw new IllegalArgumentException("Sales ID is required for each edited row");
@@ -154,6 +150,11 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
                 if (!SalesRecordType.isFlowerIntakeSale(rowCustName, rowBuyerId, rowFarmerId)) {
                     throw new IllegalArgumentException("SALES_ID=" + row.getSalesId() + " is not a Flower Intake Sale row.");
                 }
+                LocalDate rowDate = existing.get("salesDate") instanceof LocalDate
+                        ? (LocalDate) existing.get("salesDate") : date;
+                ClosedLedgerSalesGuard.assertFarmerSalesEditable(farmerLedgerDao,
+                        com.billing.config.GroupContext.getGroupId(), rowFarmerId != null ? rowFarmerId : farmerId,
+                        rowDate, row.getSalesId(), conn);
 
                 if (row.getFlowerType() == null || row.getFlowerType().trim().isEmpty()) {
                     throw new IllegalArgumentException("Flower type is required");
@@ -245,10 +246,8 @@ public class FlowerIntakeSaleEditServiceImpl implements FlowerIntakeSaleEditServ
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String farmerActive = farmerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), farmerId, salesDate, conn);
-            if (farmerActive == null || !"Y".equals(farmerActive)) {
-                throw new IllegalArgumentException("This sales date belongs to a settled ledger period and cannot be deleted.");
-            }
+            ClosedLedgerSalesGuard.assertFarmerSalesEditable(farmerLedgerDao,
+                    com.billing.config.GroupContext.getGroupId(), farmerId, salesDate, salesId, conn);
 
             salesEditDao.deleteSalesRow(salesId, com.billing.config.GroupContext.requireGroupId(), conn);
 

@@ -15,6 +15,7 @@ import com.billing.entity.FarmerLedger;
 import com.billing.service.FarmerCommissionConfigService;
 import com.billing.service.FlowerLootSaleEditService;
 import com.billing.service.LedgerSettlementService;
+import com.billing.util.ClosedLedgerSalesGuard;
 import com.billing.util.RoundOffUtil;
 import com.billing.util.SalesUtil;
 import org.slf4j.Logger;
@@ -221,7 +222,8 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                 String oldCustomerName = existing.get("customerName") != null
                         ? String.valueOf(existing.get("customerName")) : "";
                 if (buyerId != null && !buyerId.isEmpty() && checkedBuyers.add(buyerId)) {
-                    checkBuyerLedgerActive(clientId, clientUsername, buyerId, oldCustomerName, date, conn);
+                    ClosedLedgerSalesGuard.assertBuyerSalesEditable(buyerLedgerDao,
+                            com.billing.config.GroupContext.getGroupId(), buyerId, rowDate, salesId, conn);
                 }
 
                 BigDecimal oldAmount = toBigDecimal(existing.get("price"));
@@ -254,7 +256,8 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                                 "Buyer '" + newCustomer + "' not found in Buyer Master. Please add it there first.");
                     }
                     if (checkedBuyers.add(newBuyerId)) {
-                        checkBuyerLedgerActive(clientId, clientUsername, newBuyerId, newCustomer, date, conn);
+                        ClosedLedgerSalesGuard.assertBuyerDateEditable(buyerLedgerDao,
+                                com.billing.config.GroupContext.getGroupId(), newBuyerId, rowDate, conn);
                     }
 
                     salesEditDao.updateSalesRowCustomerName(salesId, com.billing.config.GroupContext.requireGroupId(), newCustomer, newBuyerId, conn);
@@ -326,7 +329,8 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                 String oldFarmerId = existing.get("farmerId") != null ? String.valueOf(existing.get("farmerId")) : null;
                 String oldFarmerName = existing.get("farmerName") != null ? String.valueOf(existing.get("farmerName")) : "";
                 if (oldFarmerId != null && !oldFarmerId.isEmpty() && checkedFarmers.add(oldFarmerId)) {
-                    checkFarmerLedgerActive(clientId, clientUsername, oldFarmerId, oldFarmerName, date, conn);
+                    ClosedLedgerSalesGuard.assertFarmerSalesEditable(farmerLedgerDao,
+                            com.billing.config.GroupContext.getGroupId(), oldFarmerId, rowDate, salesId, conn);
                 }
 
                 BigDecimal oldAmount = toBigDecimal(existing.get("price"));
@@ -343,7 +347,8 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                                 "Farmer '" + newFarmer + "' not found in Farmer Master. Please add it there first.");
                     }
                     if (checkedFarmers.add(newFarmerId)) {
-                        checkFarmerLedgerActive(clientId, clientUsername, newFarmerId, newFarmer, date, conn);
+                        ClosedLedgerSalesGuard.assertFarmerDateEditable(farmerLedgerDao,
+                                com.billing.config.GroupContext.getGroupId(), newFarmerId, rowDate, conn);
                     }
                 }
 
@@ -448,7 +453,8 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                 if (buyerId == null || buyerId.isEmpty()) {
                     throw new IllegalArgumentException("Sales record SALES_ID=" + salesId + " has no buyer reference");
                 }
-                checkBuyerLedgerActive(clientId, clientUsername, buyerId, customerName, salesDate, conn);
+                ClosedLedgerSalesGuard.assertBuyerSalesEditable(buyerLedgerDao,
+                        com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, salesId, conn);
 
                 reverseBuyerLedger(clientId, clientUsername, buyerId, customerName,
                         salesDate, price, salesId, conn);
@@ -461,7 +467,8 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
                     throw new IllegalArgumentException("Sales record SALES_ID=" + salesId
                             + " is not a Flower Loot Sale row. Use Sales Details Edit instead.");
                 }
-                checkFarmerLedgerActive(clientId, clientUsername, farmerId, farmerName, salesDate, conn);
+                ClosedLedgerSalesGuard.assertFarmerSalesEditable(farmerLedgerDao,
+                        com.billing.config.GroupContext.getGroupId(), farmerId, salesDate, salesId, conn);
 
                 salesEditDao.deleteSalesRow(salesId, com.billing.config.GroupContext.requireGroupId(), conn);
                 recalcFarmerAggregate(clientId, clientUsername, farmerId, farmerName, salesDate, conn);
@@ -669,47 +676,6 @@ public class FlowerLootSaleEditServiceImpl implements FlowerLootSaleEditService 
         if (new BigDecimal(row.getAmount().trim()).compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Amount must be greater than zero in each " + lower + " row");
         }
-    }
-
-    private void checkFarmerLedgerActive(Long clientId, String clientUsername, String farmerId, String farmerName, LocalDate date, Connection conn) {
-        String active = farmerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
-        if ("Y".equals(active)) {
-            return;
-        }
-        FarmerLedger ledger = new FarmerLedger();
-        ledger.setClientId(clientId);
-        ledger.setClientUsername(clientUsername != null ? clientUsername : com.billing.config.GroupContext.getUsername());
-        ledger.setGroupId(com.billing.config.GroupContext.requireGroupId());
-        ledger.setFarmerId(farmerId);
-        ledger.setFarmerName(farmerName);
-        ledger.setSalesDate(date);
-        ledger.setDebitAmt(BigDecimal.ZERO);
-        ledger.setCreditAmt(BigDecimal.ZERO);
-        ledger.setSalesIds(null);
-        ledger.setLedgerActive("Y");
-        farmerLedgerDao.insert(ledger, conn);
-        logger.info("checkFarmerLedgerActive: ensured active farmer ledger for farmerId={}, date={}", farmerId, date);
-    }
-
-    private void checkBuyerLedgerActive(Long clientId, String clientUsername, String buyerId, String buyerName, LocalDate date, Connection conn) {
-        String active = buyerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), buyerId, date, conn);
-        if ("Y".equals(active)) {
-            return;
-        }
-        BuyerLedger ledger = new BuyerLedger();
-        ledger.setClientId(clientId);
-        ledger.setClientUsername(clientUsername != null ? clientUsername : com.billing.config.GroupContext.getUsername());
-        ledger.setGroupId(com.billing.config.GroupContext.requireGroupId());
-        ledger.setBuyerId(buyerId);
-        ledger.setBuyerName(buyerName);
-        ledger.setSalesDate(date);
-        ledger.setDebitAmt(BigDecimal.ZERO);
-        ledger.setCreditAmt(BigDecimal.ZERO);
-        ledger.setDisAmt(BigDecimal.ZERO);
-        ledger.setSalesIds(null);
-        ledger.setLedgerActive("Y");
-        buyerLedgerDao.insert(ledger, conn);
-        logger.info("checkBuyerLedgerActive: ensured active buyer ledger for buyerId={}, date={}", buyerId, date);
     }
 
     private boolean isFlowerLootBuyerRow(Map<String, Object> existing) {

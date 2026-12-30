@@ -45,6 +45,11 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
                     + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? "
                     + "ORDER BY CASE WHEN LEDGER_ACTIVE = 'Y' THEN 0 ELSE 1 END ASC LIMIT 1";
 
+    private static final String FIND_ROW_BY_ACTIVE_SQL =
+            "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, LEDGER_ACTIVE, SALES_IDS "
+                    + "FROM BLOOMBUDDY_FARMER_LEDGER "
+                    + "WHERE GROUP_ID = ? AND FARMER_ID = ? AND SALES_DATE = ? AND LEDGER_ACTIVE = ? LIMIT 1";
+
     private static final String FIND_LATEST_BEFORE_SQL =
             "SELECT CLIENT_ID, CLIENT_USERNAME, GROUP_ID, FARMER_ID, FARMER_NAME, SALES_DATE, DEBIT_AMT, CREDIT_AMT, LEDGER_ACTIVE, SALES_IDS "
                     + "FROM BLOOMBUDDY_FARMER_LEDGER "
@@ -163,6 +168,34 @@ public class FarmerLedgerDaoImpl implements FarmerLedgerDao {
             }
         } catch (SQLException e) {
             logger.error("findRow: SQL exception while fetching farmer ledger row", e);
+            throw new RuntimeException("Failed to fetch farmer ledger row", e);
+        }
+    }
+
+    @Override
+    public FarmerLedger findRow(Long clientId, String farmerId, LocalDate date, String ledgerActive, Connection conn) {
+        String active = (ledgerActive != null && !ledgerActive.trim().isEmpty()) ? ledgerActive.trim() : "Y";
+        logger.info("findRow: clientId={}, farmerId={}, date={}, ledgerActive={}", clientId, farmerId, date, active);
+        try (PreparedStatement ps = conn.prepareStatement(FIND_ROW_BY_ACTIVE_SQL)) {
+            ps.setLong(1, clientId);
+            ps.setString(2, farmerId);
+            ps.setDate(3, java.sql.Date.valueOf(date));
+            ps.setString(4, active);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        } catch (SQLException e) {
+            logger.error("findRow(byActive): SQL exception while fetching farmer ledger row", e);
+            throw new RuntimeException("Failed to fetch farmer ledger row", e);
+        }
+    }
+
+    @Override
+    public FarmerLedger findRow(Long clientId, String farmerId, LocalDate date, String ledgerActive) {
+        try (Connection conn = dataSource.getConnection()) {
+            return findRow(clientId, farmerId, date, ledgerActive, conn);
+        } catch (SQLException e) {
+            logger.error("findRow(byActive/noConn): SQL exception while fetching farmer ledger row", e);
             throw new RuntimeException("Failed to fetch farmer ledger row", e);
         }
     }

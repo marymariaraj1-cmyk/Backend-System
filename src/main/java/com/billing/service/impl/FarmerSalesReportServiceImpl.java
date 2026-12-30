@@ -56,17 +56,20 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
             rows = ids.isEmpty() ? Collections.emptyList() : farmerSalesReportDao.findSalesByIds(groupId, ids);
         }
 
-        // Aggregated figures are stored in BLOOMBUDDY_SALES_TOTALSUMMARY (written at save time and
-        // maintained by FarmerTransactionServiceImpl via adjustDebit). Prefer the stored row so this
-        // popup agrees with the ledger and the farmer sales report; recomputing here from the raw
-        // rows drifted by a rounding rupee and produced a phantom debit.
-        Map<String, Object> stored = salesTotalSummaryDao.findRow(groupId, farmerId, date);
+        // Option 1 (ledger-specific popup): same-date closed+reopened ledgers share one
+        // BLOOMBUDDY_SALES_TOTALSUMMARY row (date-level). For a specific ledger view,
+        // compute totals from the filtered sales rows and take debit from the ledgerActive
+        // scoped BLOOMBUDDY_FARMER_TRANSACTION rows so values do not mix across ledgers.
+        // Reports still use TOTALSUMMARY.
+        boolean ledgerSpecific = ledgerActive != null && !ledgerActive.trim().isEmpty();
+        Map<String, Object> stored = ledgerSpecific ? null : salesTotalSummaryDao.findRow(groupId, farmerId, date);
 
         BigDecimal total;
         BigDecimal commission;
         BigDecimal netAmount;
         BigDecimal debit;
         BigDecimal finalTotal;
+        List<BigDecimal> debAmts = null;
 
         if (stored != null && stored.get("totalNetAmt") != null) {
             total = RoundOffUtil.round((BigDecimal) stored.get("totalSalesAmt"));
@@ -75,7 +78,7 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
             debit = RoundOffUtil.round((BigDecimal) stored.get("debitAmt"));
             finalTotal = RoundOffUtil.round((BigDecimal) stored.get("finalAmt"));
         } else {
-            // Legacy fallback: no summary row for this farmer/date yet
+            // Ledger-specific popup / legacy fallback: compute from filtered rows.
             total = BigDecimal.ZERO;
             for (Map<String, Object> row : rows) {
                 Object priceObj = row.get("price");
@@ -89,9 +92,26 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
             commission = RoundOffUtil.round(total.multiply(rate));
             netAmount = RoundOffUtil.round(total.subtract(commission));
 
-            BigDecimal legacyFinal = creditAmt != null ? RoundOffUtil.round(creditAmt) : BigDecimal.ZERO;
-            finalTotal = legacyFinal;
-            debit = BigDecimal.ZERO;
+            // For ledger-specific popup, debit comes only from BLOOMBUDDY_FARMER_TRANSACTION.DEB_AMT
+            // (sales-entry / transaction debit). EXCESS_DEBIT_AMT is exit/account-check debit and is
+            // intentionally excluded; FARMER_LEDGER.DEBIT_AMT is not used here.
+            debAmts = ledgerSpecific
+                    ? farmerTransactionDao.findDebAmts(groupId, farmerId, date, ledgerActive)
+                    : farmerTransactionDao.findDebAmts(groupId, farmerId, date);
+            if (ledgerSpecific) {
+                debit = BigDecimal.ZERO;
+                if (debAmts != null) {
+                    for (BigDecimal d : debAmts) {
+                        debit = debit.add(d != null ? d : BigDecimal.ZERO);
+                    }
+                }
+                debit = RoundOffUtil.round(debit);
+                finalTotal = RoundOffUtil.round(netAmount.subtract(debit));
+            } else {
+                BigDecimal legacyFinal = creditAmt != null ? RoundOffUtil.round(creditAmt) : BigDecimal.ZERO;
+                finalTotal = legacyFinal;
+                debit = BigDecimal.ZERO;
+            }
         }
 
         BigDecimal adjustmentAmt = BigDecimal.ZERO;
@@ -102,8 +122,13 @@ public class FarmerSalesReportServiceImpl implements FarmerSalesReportService {
             }
         }
 
-        // Fetch debit breakdown from BLOOMBUDDY_FARMER_TRANSACTION for display purpose
-        List<BigDecimal> debAmts = farmerTransactionDao.findDebAmts(groupId, farmerId, date);
+        // Fetch debit breakdown from BLOOMBUDDY_FARMER_TRANSACTION for display purpose.
+        // For ledger-specific popup, scope by ledgerActive (NULL included for migration safety).
+        if (debAmts == null) {
+            debAmts = ledgerSpecific
+                    ? farmerTransactionDao.findDebAmts(groupId, farmerId, date, ledgerActive)
+                    : farmerTransactionDao.findDebAmts(groupId, farmerId, date);
+        }
         String debitBreakdown = "";
         if (debAmts != null && !debAmts.isEmpty()) {
             debitBreakdown = debAmts.stream()

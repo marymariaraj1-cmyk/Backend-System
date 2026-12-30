@@ -17,6 +17,7 @@ import com.billing.service.BagCountConfigService;
 import com.billing.service.FarmerCommissionConfigService;
 import com.billing.service.LedgerSettlementService;
 import com.billing.service.SalesEditService;
+import com.billing.util.ClosedLedgerSalesGuard;
 import com.billing.util.RoundOffUtil;
 import com.billing.util.SalesUtil;
 import org.slf4j.Logger;
@@ -175,7 +176,10 @@ public class SalesEditServiceImpl implements SalesEditService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            ensureFarmerLedgerActive(clientId, clientUsername, farmerId, request.getFarmerName().trim(), date, conn);
+            if (editedRows.isEmpty() && request.isDebitEdited()) {
+                ClosedLedgerSalesGuard.assertFarmerDateEditable(farmerLedgerDao,
+                        com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
+            }
 
             Set<String> checkedBuyers = new HashSet<>();
 
@@ -199,11 +203,19 @@ public class SalesEditServiceImpl implements SalesEditService {
                     throw new IllegalArgumentException("Sales record not found for SALES_ID=" + row.getSalesId());
                 }
 
+                LocalDate existingDate = existing.get("salesDate") instanceof LocalDate
+                        ? (LocalDate) existing.get("salesDate") : date;
+                String guardFarmerId = existing.get("farmerId") != null
+                        ? String.valueOf(existing.get("farmerId")) : farmerId;
+                ClosedLedgerSalesGuard.assertFarmerSalesEditable(farmerLedgerDao,
+                        com.billing.config.GroupContext.getGroupId(), guardFarmerId,
+                        existingDate, row.getSalesId(), conn);
+
                 String rowBuyerId = existing.get("buyerId") != null ? String.valueOf(existing.get("buyerId")) : null;
-                String oldCustomerNameForCheck = existing.get("customerName") != null
-                        ? String.valueOf(existing.get("customerName")) : "";
                 if (rowBuyerId != null && !rowBuyerId.isEmpty() && checkedBuyers.add(rowBuyerId)) {
-                    ensureBuyerLedgerActive(clientId, clientUsername, rowBuyerId, oldCustomerNameForCheck, date, conn);
+                    ClosedLedgerSalesGuard.assertBuyerSalesEditable(buyerLedgerDao,
+                            com.billing.config.GroupContext.getGroupId(), rowBuyerId,
+                            existingDate, row.getSalesId(), conn);
                 }
 
                 BigDecimal oldAmount = existing.get("price") != null
@@ -248,7 +260,8 @@ public class SalesEditServiceImpl implements SalesEditService {
                                 "Buyer '" + newCustomer.trim() + "' not found in Buyer Master. Please add it there first.");
                     }
                     if (checkedBuyers.add(newBuyerId)) {
-                        ensureBuyerLedgerActive(clientId, clientUsername, newBuyerId, newCustomer.trim(), date, conn);
+                        ClosedLedgerSalesGuard.assertBuyerDateEditable(buyerLedgerDao,
+                                com.billing.config.GroupContext.getGroupId(), newBuyerId, existingDate, conn);
                     }
 
                     salesEditDao.updateSalesRowCustomerName(row.getSalesId(), com.billing.config.GroupContext.requireGroupId(), newCustomer.trim(), newBuyerId, conn);
@@ -420,18 +433,12 @@ public class SalesEditServiceImpl implements SalesEditService {
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String farmerActive = farmerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), farmerId, salesDate, conn);
-            if (farmerActive == null || !"Y".equals(farmerActive)) {
-                throw new IllegalArgumentException(
-                        "This sales date belongs to a settled ledger period and cannot be deleted.");
-            }
+            ClosedLedgerSalesGuard.assertFarmerSalesEditable(farmerLedgerDao,
+                    com.billing.config.GroupContext.getGroupId(), farmerId, salesDate, salesId, conn);
 
             if (buyerId != null && !buyerId.isEmpty()) {
-                String buyerActive = buyerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, conn);
-                if (buyerActive == null || !"Y".equals(buyerActive)) {
-                    throw new IllegalArgumentException(
-                            "This sales date belongs to a settled ledger period for the buyer and cannot be deleted.");
-                }
+                ClosedLedgerSalesGuard.assertBuyerSalesEditable(buyerLedgerDao,
+                        com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, salesId, conn);
 
                 reverseBuyerLedger(clientId, clientUsername, buyerId, customerName,
                         salesDate, price, salesId, conn);
@@ -522,49 +529,6 @@ public class SalesEditServiceImpl implements SalesEditService {
         }
     }
 
-    private void ensureBuyerLedgerActive(Long clientId, String clientUsername, String buyerId, String buyerName,
-                                         LocalDate date, Connection conn) {
-        String active = buyerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), buyerId, date, conn);
-        if ("Y".equals(active)) {
-            return;
-        }
-        BuyerLedger ledger = new BuyerLedger();
-        ledger.setClientId(clientId);
-        ledger.setClientUsername(clientUsername);
-        ledger.setGroupId(com.billing.config.GroupContext.requireGroupId());
-        ledger.setBuyerId(buyerId);
-        ledger.setBuyerName(buyerName);
-        ledger.setSalesDate(date);
-        ledger.setDebitAmt(BigDecimal.ZERO);
-        ledger.setCreditAmt(BigDecimal.ZERO);
-        ledger.setDisAmt(BigDecimal.ZERO);
-        ledger.setSalesIds(null);
-        ledger.setLedgerActive("Y");
-        buyerLedgerDao.insert(ledger, conn);
-        logger.info("ensureBuyerLedgerActive: created/ensured active buyer ledger for buyerId={}, date={}", buyerId, date);
-    }
-
-    private void ensureFarmerLedgerActive(Long clientId, String clientUsername, String farmerId, String farmerName,
-                                          LocalDate date, Connection conn) {
-        String active = farmerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
-        if ("Y".equals(active)) {
-            return;
-        }
-        FarmerLedger ledger = new FarmerLedger();
-        ledger.setClientId(clientId);
-        ledger.setClientUsername(clientUsername);
-        ledger.setGroupId(com.billing.config.GroupContext.requireGroupId());
-        ledger.setFarmerId(farmerId);
-        ledger.setFarmerName(farmerName);
-        ledger.setSalesDate(date);
-        ledger.setDebitAmt(BigDecimal.ZERO);
-        ledger.setCreditAmt(BigDecimal.ZERO);
-        ledger.setSalesIds(null);
-        ledger.setLedgerActive("Y");
-        farmerLedgerDao.insert(ledger, conn);
-        logger.info("ensureFarmerLedgerActive: created/ensured active farmer ledger for farmerId={}, date={}", farmerId, date);
-    }
-
     private void reverseBuyerLedger(Long clientId, String clientUsername, String buyerId, String customerName,
                                      LocalDate date, BigDecimal amount, Long salesId, Connection conn) {
         boolean isDirect = isDirectPayment(customerName);
@@ -619,11 +583,8 @@ public class SalesEditServiceImpl implements SalesEditService {
 
     private void applyDebitAdjustment(String debitAmountStr, Long clientId, String clientUsername,
                                        String farmerId, String farmerName, LocalDate date, Connection conn) {
-        String farmerActive = farmerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
-        if (farmerActive == null || !"Y".equals(farmerActive)) {
-            throw new IllegalArgumentException(
-                    "This sales date belongs to a settled ledger period and cannot be edited.");
-        }
+        ClosedLedgerSalesGuard.assertFarmerDateEditable(farmerLedgerDao,
+                com.billing.config.GroupContext.getGroupId(), farmerId, date, conn);
 
         BigDecimal newDebit = parseDebitAmount(debitAmountStr);
 

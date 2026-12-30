@@ -2,7 +2,12 @@ package com.billing.controller;
 
 import com.billing.config.GroupContext;
 import com.billing.dto.ApiResponse;
+import com.billing.dto.report.ReportPageResult;
+import com.billing.dto.report.ReportQuery;
+import com.billing.dto.report.SalesDetailRowDto;
+import com.billing.dto.report.TotalCommissionRowDto;
 import com.billing.service.CurrentDayProfitService;
+import com.billing.service.impl.ReportPagingServiceImpl;
 import com.billing.util.SalesUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,9 +26,12 @@ public class CurrentDayProfitController {
     private static final Logger logger = LoggerFactory.getLogger(CurrentDayProfitController.class);
 
     private final CurrentDayProfitService currentDayProfitService;
+    private final ReportPagingServiceImpl reportPagingService;
 
-    public CurrentDayProfitController(CurrentDayProfitService currentDayProfitService) {
+    public CurrentDayProfitController(CurrentDayProfitService currentDayProfitService,
+                                      ReportPagingServiceImpl reportPagingService) {
         this.currentDayProfitService = currentDayProfitService;
+        this.reportPagingService = reportPagingService;
     }
 
     @GetMapping("/current-day-profit/data")
@@ -59,6 +67,39 @@ public class CurrentDayProfitController {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             logger.error("getSalesDetails: error", e);
+            return ResponseEntity.status(500).body(ApiResponse.error("Failed to fetch sales details"));
+        }
+    }
+
+    @PostMapping("/current-day-profit/page")
+    public ResponseEntity<ApiResponse<ReportPageResult<TotalCommissionRowDto>>> getSummaryPage(
+            @RequestBody Map<String, Object> request) {
+        Long groupId = GroupContext.requireGroupId();
+        try {
+            ReportQuery query = ReportQuery.fromRequest(request, ReportPagingServiceImpl.sortWhitelist("totalCommission"));
+            return ResponseEntity.ok(ApiResponse.success("OK",
+                    reportPagingService.getTotalCommissionPage(groupId, query)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        } catch (Exception e) {
+            logger.error("getSummaryPage: error", e);
+            return ResponseEntity.status(500).body(ApiResponse.error("Failed to fetch total commission report"));
+        }
+    }
+
+    @PostMapping("/current-day-profit/sales-details/page")
+    public ResponseEntity<ApiResponse<ReportPageResult<SalesDetailRowDto>>> getSalesDetailsPage(
+            @RequestBody Map<String, Object> request) {
+        Long groupId = GroupContext.requireGroupId();
+        try {
+            ReportQuery query = ReportQuery.fromRequest(request, ReportPagingServiceImpl.sortWhitelist("salesDetails"));
+            String farmerId = request == null ? null : String.valueOf(request.get("farmerId") == null ? "" : request.get("farmerId"));
+            return ResponseEntity.ok(ApiResponse.success("OK",
+                    reportPagingService.getSalesDetailsPage(groupId, farmerId, query)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        } catch (Exception e) {
+            logger.error("getSalesDetailsPage: error", e);
             return ResponseEntity.status(500).body(ApiResponse.error("Failed to fetch sales details"));
         }
     }

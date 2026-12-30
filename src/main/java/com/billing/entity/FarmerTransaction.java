@@ -19,6 +19,7 @@ public class FarmerTransaction {
     private BigDecimal excessDebitAmt;
     private BigDecimal debAmt;
     private String paymentMode;
+    private String ledgerActive;
 
     public FarmerTransaction() {
     }
@@ -109,5 +110,13 @@ public class FarmerTransaction {
 
     public void setPaymentMode(String paymentMode) {
         this.paymentMode = paymentMode;
+    }
+
+    public String getLedgerActive() {
+        return ledgerActive;
+    }
+
+    public void setLedgerActive(String ledgerActive) {
+        this.ledgerActive = ledgerActive;
     }
 }

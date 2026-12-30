@@ -10,6 +10,7 @@ import com.billing.dto.BuyerDirectSaleLineDto;
 import com.billing.entity.BuyerLedger;
 import com.billing.service.BuyerDirectSaleEditService;
 import com.billing.service.LedgerSettlementService;
+import com.billing.util.ClosedLedgerSalesGuard;
 import com.billing.util.RoundOffUtil;
 import com.billing.util.SalesRecordType;
 import com.billing.util.SalesUtil;
@@ -135,11 +136,6 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String buyerActive = buyerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), buyerId, date, conn);
-            if (buyerActive == null || !"Y".equals(buyerActive)) {
-                throw new IllegalArgumentException("This sales date belongs to a settled ledger period and cannot be edited.");
-            }
-
             for (BuyerDirectSaleLineDto row : editedRows) {
                 if (row.getSalesId() == null) {
                     throw new IllegalArgumentException("Sales ID is required for each edited row");
@@ -154,6 +150,11 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
                 if (!SalesRecordType.isBuyerDirectSale(rowFarmerName, rowFarmerId, rowBuyerId)) {
                     throw new IllegalArgumentException("SALES_ID=" + row.getSalesId() + " is not a Buyer Direct Sale row.");
                 }
+                LocalDate rowDate = existing.get("salesDate") instanceof LocalDate
+                        ? (LocalDate) existing.get("salesDate") : date;
+                ClosedLedgerSalesGuard.assertBuyerSalesEditable(buyerLedgerDao,
+                        com.billing.config.GroupContext.getGroupId(), rowBuyerId != null ? rowBuyerId : buyerId,
+                        rowDate, row.getSalesId(), conn);
 
                 if (row.getFlowerType() == null || row.getFlowerType().trim().isEmpty()) {
                     throw new IllegalArgumentException("Flower type is required");
@@ -259,10 +260,8 @@ public class BuyerDirectSaleEditServiceImpl implements BuyerDirectSaleEditServic
             conn = dataSource.getConnection();
             conn.setAutoCommit(false);
 
-            String buyerActive = buyerLedgerDao.findLedgerActive(com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, conn);
-            if (buyerActive == null || !"Y".equals(buyerActive)) {
-                throw new IllegalArgumentException("This sales date belongs to a settled ledger period and cannot be deleted.");
-            }
+            ClosedLedgerSalesGuard.assertBuyerSalesEditable(buyerLedgerDao,
+                    com.billing.config.GroupContext.getGroupId(), buyerId, salesDate, salesId, conn);
 
             // Subtract the row amount from the buyer ledger and remove its SALES_ID.
             boolean isDirect = isDirectPayment(customerName);

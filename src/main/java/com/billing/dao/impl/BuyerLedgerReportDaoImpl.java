@@ -60,6 +60,11 @@ public class BuyerLedgerReportDaoImpl implements BuyerLedgerReportDao {
             "FROM BLOOMBUDDY_BUYER_OPENING_BALANCE " +
             "WHERE GROUP_ID = ? AND BUYER_ID = ?";
 
+    private static final String FIND_CONFIGURED_OPENING_BALANCE_ROW =
+            "SELECT OPENING_BALANCE, OPENING_BALANCE_DATE " +
+            "FROM BLOOMBUDDY_BUYER_OPENING_BALANCE " +
+            "WHERE GROUP_ID = ? AND BUYER_ID = ?";
+
     private final DataSource dataSource;
 
     public BuyerLedgerReportDaoImpl(DataSource dataSource) {
@@ -182,6 +187,29 @@ public class BuyerLedgerReportDaoImpl implements BuyerLedgerReportDao {
         } catch (SQLException e) {
             logger.error("findConfiguredOpeningBalanceDate: SQL exception", e);
             throw new RuntimeException("Failed to fetch configured opening balance date", e);
+        }
+        return null;
+    }
+
+    @Override
+    public Map<String, Object> findConfiguredOpeningBalanceRow(Long groupId, String buyerId) {
+        logger.info("findConfiguredOpeningBalanceRow: groupId={}, buyerId={}", groupId, buyerId);
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_CONFIGURED_OPENING_BALANCE_ROW)) {
+            ps.setLong(1, groupId);
+            ps.setString(2, buyerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("openingBalance", rs.getBigDecimal("OPENING_BALANCE"));
+                    java.sql.Date date = rs.getDate("OPENING_BALANCE_DATE");
+                    row.put("openingBalanceDate", date == null ? null : date.toLocalDate());
+                    return row;
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("findConfiguredOpeningBalanceRow: SQL exception", e);
+            throw new RuntimeException("Failed to fetch configured opening balance", e);
         }
         return null;
     }

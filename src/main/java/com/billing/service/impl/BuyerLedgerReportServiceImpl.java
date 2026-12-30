@@ -55,8 +55,9 @@ public class BuyerLedgerReportServiceImpl implements BuyerLedgerReportService {
     private Map<String, Object> buildDetail(List<Map<String, Object>> rows, Long groupId, String buyerId,
                                             boolean activeOnly, LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> result = new ArrayList<>();
-        BigDecimal obValue = buyerLedgerReportDao.findConfiguredOpeningBalance(groupId, buyerId);
-        LocalDate obDate = buyerLedgerReportDao.findConfiguredOpeningBalanceDate(groupId, buyerId);
+        Map<String, Object> obRow = buyerLedgerReportDao.findConfiguredOpeningBalanceRow(groupId, buyerId);
+        BigDecimal obValue = obRow == null ? null : (BigDecimal) obRow.get("openingBalance");
+        LocalDate obDate = obRow == null ? null : (LocalDate) obRow.get("openingBalanceDate");
         BigDecimal running = BigDecimal.ZERO;
         BigDecimal activeRunning = BigDecimal.ZERO;
         boolean haveActive = false;

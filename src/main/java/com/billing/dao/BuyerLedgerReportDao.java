@@ -17,4 +17,7 @@ public interface BuyerLedgerReportDao {
     BigDecimal findConfiguredOpeningBalance(Long groupId, String buyerId);
 
     LocalDate findConfiguredOpeningBalanceDate(Long groupId, String buyerId);
+
+    /** Returns {openingBalance, openingBalanceDate} in one query (both may be null). */
+    Map<String, Object> findConfiguredOpeningBalanceRow(Long groupId, String buyerId);
 }

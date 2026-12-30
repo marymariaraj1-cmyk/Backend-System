@@ -18,6 +18,7 @@ public class BuyerTransaction {
     private BigDecimal cashPaidAmt;
     private BigDecimal disAmt;
     private String paymentMode;
+    private String ledgerActive;
 
     public BuyerTransaction() {
     }
@@ -100,5 +101,13 @@ public class BuyerTransaction {
 
     public void setPaymentMode(String paymentMode) {
         this.paymentMode = paymentMode;
+    }
+
+    public String getLedgerActive() {
+        return ledgerActive;
+    }
+
+    public void setLedgerActive(String ledgerActive) {
+        this.ledgerActive = ledgerActive;
     }
 }

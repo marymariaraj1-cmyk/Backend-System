@@ -1,7 +1,9 @@
 package com.billing.service.impl;
 
 import com.billing.dao.BuyerLedgerDao;
+import com.billing.dao.BuyerTransactionDao;
 import com.billing.dao.FarmerLedgerDao;
+import com.billing.dao.FarmerTransactionDao;
 import com.billing.dao.OpeningBalanceConfigDao;
 import com.billing.entity.BuyerLedger;
 import com.billing.entity.FarmerLedger;
@@ -32,16 +34,22 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
     private final FarmerLedgerDao farmerLedgerDao;
+    private final FarmerTransactionDao farmerTransactionDao;
     private final BuyerLedgerDao buyerLedgerDao;
+    private final BuyerTransactionDao buyerTransactionDao;
     private final OpeningBalanceConfigDao openingBalanceConfigDao;
     private final MailOutbox mailOutbox;
 
     public LedgerSettlementServiceImpl(FarmerLedgerDao farmerLedgerDao,
+                                       FarmerTransactionDao farmerTransactionDao,
                                        BuyerLedgerDao buyerLedgerDao,
+                                       BuyerTransactionDao buyerTransactionDao,
                                        OpeningBalanceConfigDao openingBalanceConfigDao,
                                        MailOutbox mailOutbox) {
         this.farmerLedgerDao = farmerLedgerDao;
+        this.farmerTransactionDao = farmerTransactionDao;
         this.buyerLedgerDao = buyerLedgerDao;
+        this.buyerTransactionDao = buyerTransactionDao;
         this.openingBalanceConfigDao = openingBalanceConfigDao;
         this.mailOutbox = mailOutbox;
     }
@@ -59,6 +67,11 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
         if (result.zeroDate != null) {
             farmerLedgerDao.deactivateLedgerRows(groupId, farmerId, result.zeroDate, conn);
             farmerLedgerDao.mergeDeactivatedRows(groupId, farmerId, result.zeroDate, conn);
+            // Keep farmer transaction LEDGER_ACTIVE in sync with the closed ledger rows so
+            // same-date closed+reopened debit breakdowns do not mix old and new transactions.
+            int deactivatedTxns = farmerTransactionDao.deactivateLedgerActive(groupId, farmerId, result.zeroDate, conn);
+            logger.info("settleFarmerIfClosed: deactivated farmer transaction rows, farmerId={}, zeroDate={}, rows={}",
+                    farmerId, result.zeroDate, deactivatedTxns);
             stampFarmerOpenings(groupId, farmerId, result, conn);
             openingBalanceConfigDao.clearFarmerOpeningBalance(groupId, farmerId, conn);
             publishFarmerClosed(groupId, farmerId, result.zeroDate, rows, result, false);
@@ -98,6 +111,10 @@ public class LedgerSettlementServiceImpl implements LedgerSettlementService {
         if (result.zeroDate != null) {
             buyerLedgerDao.deactivateLedgerRows(groupId, buyerId, result.zeroDate, conn);
             buyerLedgerDao.mergeDeactivatedRows(groupId, buyerId, result.zeroDate, conn);
+            // Keep buyer transaction LEDGER_ACTIVE in sync with the closed ledger rows.
+            int deactivatedTxns = buyerTransactionDao.deactivateLedgerActive(groupId, buyerId, result.zeroDate, conn);
+            logger.info("settleBuyerIfClosed: deactivated buyer transaction rows, buyerId={}, zeroDate={}, rows={}",
+                    buyerId, result.zeroDate, deactivatedTxns);
             stampBuyerOpenings(groupId, buyerId, result, conn);
             openingBalanceConfigDao.clearBuyerOpeningBalance(groupId, buyerId, conn);
             publishBuyerClosed(groupId, buyerId, result.zeroDate, rows, result);

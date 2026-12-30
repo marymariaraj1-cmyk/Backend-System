@@ -55,8 +55,9 @@ public class FarmerLedgerReportServiceImpl implements FarmerLedgerReportService 
     private Map<String, Object> buildDetail(List<Map<String, Object>> rows, Long groupId, String farmerId,
                                             boolean activeOnly, LocalDate fromDate, LocalDate toDate) {
         List<Map<String, Object>> result = new ArrayList<>();
-        BigDecimal obValue = farmerLedgerReportDao.findConfiguredOpeningBalance(groupId, farmerId);
-        LocalDate obDate = farmerLedgerReportDao.findConfiguredOpeningBalanceDate(groupId, farmerId);
+        Map<String, Object> obRow = farmerLedgerReportDao.findConfiguredOpeningBalanceRow(groupId, farmerId);
+        BigDecimal obValue = obRow == null ? null : (BigDecimal) obRow.get("openingBalance");
+        LocalDate obDate = obRow == null ? null : (LocalDate) obRow.get("openingBalanceDate");
         BigDecimal running = BigDecimal.ZERO;
         BigDecimal activeRunning = BigDecimal.ZERO;
         boolean haveActive = false;
